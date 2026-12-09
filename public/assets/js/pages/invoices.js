@@ -2,6 +2,7 @@ import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../api.js
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
+import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
@@ -14,6 +15,7 @@ if (root) {
 
   let state = { ...readPaginationFromUrl(), status: readPaginationFromUrl().status || '' };
   let addOpening = false;
+  const itemCache = new Map();
 
   function statusBadge(status) {
     return status === 'paid'
@@ -37,6 +39,7 @@ if (root) {
       const countEl = document.querySelector('[data-count]');
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} invoices`;
 
+      itemCache.clear();
       if (!rows.length) {
         listEl.className = '';
         listEl.innerHTML = `<div class="card">${emptyStateHtml({
@@ -46,8 +49,10 @@ if (root) {
         })}</div>`;
         paginationEl.innerHTML = '';
       } else {
-        listEl.className = 'invoice-list';
-        listEl.innerHTML = rows.map((inv) => renderInvoiceBlock(inv)).join('');
+        listEl.className = 'expand-list';
+        listEl.innerHTML = rows.map((inv) => renderInvoiceCard(inv)).join('');
+        bindExpandRows(listEl);
+        wireAmountInputs(listEl);
         renderPagination(paginationEl, {
           page: meta.page || state.page,
           perPage: meta.per_page || state.per_page,
@@ -64,79 +69,120 @@ if (root) {
     }
   }
 
-  function renderInvoiceBlock(inv) {
+  /** Collapsed: Auction, Client, Bidcard, Receipts, Buyers premium, Charges, Surcharge */
+  function renderInvoiceCard(inv) {
     const pdfUrl = `${baseUrl().replace(/\/$/, '')}/invoices/${inv.id}/pdf`;
     const items = inv.items || [];
-    const rows =
-      items.length === 0
-        ? `<tr><td colspan="8"><p class="text-muted" style="padding:12px">No line items.</p></td></tr>`
-        : items.map((item) => renderItemRow(item)).join('');
+    items.forEach((item) => itemCache.set(String(item.id), { ...item, invoice_id: inv.id }));
 
-    return `<article class="invoice-block" data-invoice-id="${inv.id}">
-      <header class="invoice-block__head">
-        <div class="invoice-block__meta">
-          <span><strong>Auction</strong> #${escapeHtml(String(inv.auction_no))}</span>
-          <span><strong>Client</strong> ${escapeHtml(inv.client_name || '—')}</span>
-          <span><strong>Bidcard</strong> ${escapeHtml(inv.bidcard_no || '—')}</span>
-          <span class="money"><strong>Receipts</strong> ${formatMoney(inv.receipts_total)}</span>
-          ${statusBadge(inv.status)}
+    const lotsHtml =
+      items.length === 0
+        ? '<p class="text-muted text-sm">No lots matched.</p>'
+        : `<div class="variant-list">${items.map((item) => renderLotVariant(item, inv.id)).join('')}</div>`;
+
+    return `<article class="expand-card" data-invoice-id="${inv.id}" data-on-expand aria-expanded="false">
+      <div class="expand-card__summary">
+        <div class="expand-card__main">
+          <div class="expand-card__title-row">
+            <h3 class="expand-card__heading">Auction #${escapeHtml(String(inv.auction_no))}</h3>
+            ${statusBadge(inv.status)}
+          </div>
+          <p class="expand-card__sub">${escapeHtml(inv.client_name || '—')} · Bidcard ${escapeHtml(inv.bidcard_no || '—')} · ${items.length} lots</p>
+          <div class="expand-card__grid">
+            <div class="expand-card__field"><div class="label">Receipts</div><div class="money">${formatMoney(inv.receipts_total)}</div></div>
+            <div class="expand-card__field"><div class="label">Buyers premium</div><div class="money">${formatMoney(inv.buyers_premium_total)}</div></div>
+            <div class="expand-card__field"><div class="label">Charges</div><div class="money">${formatMoney(inv.charges_total)}</div></div>
+            <div class="expand-card__field"><div class="label">Surcharge</div><div class="money">${formatMoney(inv.surcharge_total)}</div></div>
+          </div>
         </div>
-        <div class="invoice-block__actions">
-          <a class="btn btn-outline" href="${pdfUrl}" target="_blank" rel="noopener">PDF</a>
-          <button type="button" class="btn btn-outline" data-edit-status="${inv.id}">Status</button>
-          <button type="button" class="btn btn-danger" data-delete-invoice="${inv.id}">Delete</button>
+        <div class="expand-card__actions" data-no-expand>
+          <a class="btn btn-outline" href="${pdfUrl}" target="_blank" rel="noopener" data-no-expand>PDF</a>
+          <button type="button" class="btn btn-outline" data-edit-status="${inv.id}" data-no-expand>Edit</button>
+          <button type="button" class="btn btn-danger" data-delete-invoice="${inv.id}" data-no-expand>Delete</button>
         </div>
-      </header>
-      <div class="table-wrap">
-        <table class="data-table data-table--responsive">
-          <thead>
-            <tr>
-              <th>Lot</th>
-              <th>Title / Description</th>
-              <th>Invoice</th>
-              <th>Company</th>
-              <th>Certificate</th>
-              <th>Price</th>
-              <th>Payment</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
       </div>
-      <footer class="invoice-block__footer">
-        <span>Lot total <span class="money">${formatMoney(inv.lot_total)}</span></span>
-        <span>Buyers premium <span class="money">${formatMoney(inv.buyers_premium_total)}</span></span>
-        <span>Charges <span class="money">${formatMoney(inv.charges_total)}</span></span>
-        <span>Surcharge <span class="money">${formatMoney(inv.surcharge_total)}</span></span>
-        <span>Balance <span class="money">${formatMoney(inv.customer_balance)}</span></span>
-      </footer>
+      <button type="button" class="btn btn-icon btn-outline expand-card__toggle" aria-label="Toggle lots" data-no-expand>
+        <svg class="icon"><use href="#icon-chevron-down"></use></svg>
+      </button>
+      <div class="expand-card__body">
+        <div class="expand-card__inner">
+          <div class="expand-card__content">
+            <p class="variant-list__label">Lots</p>
+            ${lotsHtml}
+          </div>
+        </div>
+      </div>
     </article>`;
   }
 
-  function renderItemRow(item) {
-    const pay = statusBadge(item.payment_status === 'paid' ? 'paid' : 'unpaid');
+  /**
+   * Expanded lot row (variant style):
+   * Lot no, Title, Company, Certificate (IGI), Amount INR textfield, Payment, Edit icon
+   * Notes as chips under product
+   */
+  function renderLotVariant(item, invoiceId) {
     const notes = item.notes
-      ? `<div class="invoice-block__notes"><span class="chip">${escapeHtml(item.notes)}</span></div>`
+      ? `<div class="variant-lot__chips"><span class="chip">${escapeHtml(item.notes)}</span></div>`
       : '';
-    return `<tr data-item-id="${item.id}">
-      <td data-label="Lot">${escapeHtml(String(item.lot_no))}</td>
-      <td data-label="Title / Description">
-        <div class="invoice-block__product">
-          <strong>${escapeHtml(item.title || '—')}</strong>
-          <div class="lot-desc">${escapeHtml(item.description || '')}</div>
-          ${notes}
+    const amountVal = item.company_price != null && item.company_price !== '' ? String(item.company_price) : '';
+    const paid = item.payment_status === 'paid';
+    return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}">
+      <div class="variant-lot__main">
+        <div class="variant-lot__head">
+          <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
+          ${statusBadge(paid ? 'paid' : 'unpaid')}
         </div>
-      </td>
-      <td data-label="Invoice" class="money">${formatMoney(item.invoice_amount)}</td>
-      <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span></td>
-      <td data-label="Certificate">${escapeHtml(item.certificate_number || '—')}</td>
-      <td data-label="Price" class="money">${formatMoneyInr(item.company_price)}</td>
-      <td data-label="Payment">${pay}</td>
-      <td data-label="">
-        <button type="button" class="btn btn-outline" data-edit-item="${item.id}" data-invoice-id="${item.invoice_id}">Edit</button>
-      </td>
-    </tr>`;
+        <div class="variant-lot__title">${escapeHtml(item.title || '—')}</div>
+        <div class="variant-lot__meta">
+          <span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span>
+          <span class="text-sm text-muted">IGI ${escapeHtml(item.certificate_number || '—')}</span>
+        </div>
+        ${notes}
+      </div>
+      <div class="variant-lot__side" data-no-expand>
+        <label class="variant-lot__amount">
+          <span class="label">Amount (INR)</span>
+          <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
+            data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
+            ${paid ? 'disabled' : ''} placeholder="0.00" />
+        </label>
+        <button type="button" class="btn btn-icon btn-outline" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
+          <svg class="icon"><use href="#icon-pencil"></use></svg>
+        </button>
+      </div>
+    </div>`;
+  }
+
+  function wireAmountInputs(scope) {
+    scope.querySelectorAll('[data-amount-item]').forEach((input) => {
+      let timer;
+      const save = async () => {
+        const id = input.getAttribute('data-amount-item');
+        let raw = String(input.value || '').trim().replace(/[^0-9.]/g, '');
+        // keep only first decimal point
+        const parts = raw.split('.');
+        raw = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : parts[0];
+        input.value = raw;
+        try {
+          await api(`/api/invoice-items/${id}`, {
+            method: 'PATCH',
+            json: { company_price: raw === '' ? null : raw },
+          });
+          const cached = itemCache.get(String(id));
+          if (cached) cached.company_price = raw === '' ? null : raw;
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      };
+      input.addEventListener('input', () => {
+        input.value = String(input.value || '').replace(/[^0-9.]/g, '');
+      });
+      input.addEventListener('change', save);
+      input.addEventListener('blur', () => {
+        clearTimeout(timer);
+        timer = setTimeout(save, 50);
+      });
+    });
   }
 
   listEl.addEventListener('click', async (e) => {
@@ -145,9 +191,8 @@ if (root) {
     const delInv = e.target.closest('[data-delete-invoice]');
 
     if (editItem) {
-      const itemId = editItem.getAttribute('data-edit-item');
-      const invoiceId = editItem.getAttribute('data-invoice-id');
-      await openItemEdit(itemId, invoiceId);
+      e.preventDefault();
+      await openItemEdit(editItem.getAttribute('data-edit-item'), editItem.getAttribute('data-invoice-id'));
     }
     if (editStatus) {
       await openStatusDialog(editStatus.getAttribute('data-edit-status'));
@@ -167,45 +212,36 @@ if (root) {
   });
 
   async function openItemEdit(itemId, invoiceId) {
-    const res = await api(`/api/invoices/${invoiceId}/items`);
-    const item = (res.data.items || []).find((i) => String(i.id) === String(itemId));
+    let item = itemCache.get(String(itemId));
+    if (!item) {
+      const res = await api(`/api/invoices/${invoiceId}/items`);
+      item = (res.data.items || []).find((i) => String(i.id) === String(itemId));
+    }
     if (!item) return;
 
     const form = document.createElement('form');
     form.innerHTML = `
-      <div class="field"><label class="field__label">Company</label><div data-co-select></div></div>
-      <div class="field"><label class="field__label">Certificate Number</label>
-        <input class="input" name="certificate_number" value="${escapeHtml(item.certificate_number || '')}" /></div>
-      <div class="field"><label class="field__label">Price (INR)</label>
+      <p class="text-sm text-muted" style="margin-bottom:12px">
+        <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '—')}<br/>
+        Company: ${escapeHtml(item.company_name || '—')} · IGI ${escapeHtml(item.certificate_number || '—')}
+      </p>
+      <div class="field"><label class="field__label">Amount (INR)</label>
         <input class="input" name="company_price" inputmode="decimal" value="${escapeHtml(item.company_price ?? '')}" /></div>
-      <div class="field"><label class="field__label">Payment status</label>
-        <select class="select" name="payment_status">
-          <option value="unpaid"${item.payment_status === 'unpaid' ? ' selected' : ''}>Unpaid</option>
-          <option value="paid"${item.payment_status === 'paid' ? ' selected' : ''}>Paid</option>
-        </select></div>
       <div class="field"><label class="field__label">Notes</label>
-        <textarea class="textarea" name="notes">${escapeHtml(item.notes || '')}</textarea></div>
+        <textarea class="textarea" name="notes" placeholder="Shown as chip under product">${escapeHtml(item.notes || '')}</textarea></div>
     `;
-    const select = createSearchSelect(form.querySelector('[data-co-select]'), {
-      placeholder: 'Company…',
-      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
-      options: item.company_id
-        ? [{ id: item.company_id, label: item.company_name || `Company #${item.company_id}` }]
-        : [],
-      value: item.company_id || null,
-    });
-    select.load('').catch(() => {});
 
     await openDialog({
       title: `Edit lot ${item.lot_no}`,
       body: form,
       onConfirm: async () => {
         const fd = new FormData(form);
-        const payload = Object.fromEntries(fd.entries());
-        const cid = select.getValue();
-        payload.company_id = cid || null;
-        await api(`/api/invoice-items/${itemId}`, { method: 'PATCH', json: payload });
+        let price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
+        const notes = String(fd.get('notes') || '').trim();
+        await api(`/api/invoice-items/${itemId}`, {
+          method: 'PATCH',
+          json: { company_price: price === '' ? null : price, notes: notes || null },
+        });
         toast('Lot updated', 'success');
         load();
       },
@@ -326,7 +362,7 @@ if (root) {
             const hit = (match.data || []).find((a) => String(a.auction_no) === String(previewData.sale_no));
             if (hit) auctionSelect.setValue(hit.id);
           } catch {
-            /* ignore match errors */
+            /* ignore */
           }
         }
         clientHost.hidden = false;

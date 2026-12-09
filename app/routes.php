@@ -49,7 +49,6 @@ $router->get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
 
 $router->get('/settlements', [SettlementController::class, 'index']);
 $router->get('/api/settlements/companies', [SettlementController::class, 'companies']);
-$router->get('/api/settlements/companies/{id}/bills', [SettlementController::class, 'bills']);
 $router->get('/api/settlements/companies/{id}/items', [SettlementController::class, 'items']);
 $router->post('/api/settlements', [SettlementController::class, 'store']);
 

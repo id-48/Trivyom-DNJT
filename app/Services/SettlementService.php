@@ -9,47 +9,63 @@ use PDO;
 final class SettlementService
 {
     /**
+     * Mark selected company lots paid using each item's company_price (INR).
+     *
      * @param list<int> $itemIds
      * @return array{settlement_id:int,total_amount:string}
      */
-    public function settle(int $companyId, int $invoiceId, array $itemIds): array
+    public function settle(int $companyId, array $itemIds, ?string $billNo = null): array
     {
         $itemIds = array_values(array_unique(array_map('intval', $itemIds)));
         if ($itemIds === []) {
             throw new \InvalidArgumentException('Select at least one lot');
         }
 
+        $billNo = $billNo !== null ? trim($billNo) : '';
+        if ($billNo === '') {
+            throw new \InvalidArgumentException('Bill number is required');
+        }
+
         $pdo = Db::pdo();
+        self::ensureBillNoColumn($pdo);
         Db::begin();
         try {
             $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
-            $params = array_merge([$companyId, $invoiceId], $itemIds);
+            $params = array_merge([$companyId], $itemIds);
             $sql = "SELECT id, company_price, payment_status, company_id, invoice_id
                     FROM invoice_items
-                    WHERE company_id = ? AND invoice_id = ? AND id IN ({$placeholders})
+                    WHERE company_id = ? AND id IN ({$placeholders})
                     FOR UPDATE";
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             if (count($rows) !== count($itemIds)) {
-                throw new \InvalidArgumentException('One or more lots are invalid for this company/bill');
+                throw new \InvalidArgumentException('One or more lots are invalid for this company');
             }
 
             $total = '0.00';
+            $firstInvoiceId = null;
             foreach ($rows as $row) {
                 if ($row['payment_status'] === 'paid') {
                     throw new \InvalidArgumentException('Lot already paid (item #' . $row['id'] . ')');
                 }
                 $total = Money::add($total, Money::normalize((string) ($row['company_price'] ?? '0')));
+                if ($firstInvoiceId === null && !empty($row['invoice_id'])) {
+                    $firstInvoiceId = (int) $row['invoice_id'];
+                }
             }
 
-            $ins = $pdo->prepare('INSERT INTO settlements (company_id, invoice_id, total_amount) VALUES (?, ?, ?)');
-            $ins->execute([$companyId, $invoiceId, $total]);
+            $ins = $pdo->prepare(
+                'INSERT INTO settlements (company_id, invoice_id, bill_no, total_amount) VALUES (?, ?, ?, ?)'
+            );
+            $ins->execute([$companyId, $firstInvoiceId, $billNo, $total]);
             $settlementId = (int) $pdo->lastInsertId();
 
             $si = $pdo->prepare('INSERT INTO settlement_items (settlement_id, invoice_item_id, amount) VALUES (?, ?, ?)');
-            $upd = $pdo->prepare("UPDATE invoice_items SET payment_status = 'paid', paid_at = NOW() WHERE id = ? AND payment_status = 'unpaid'");
+            $upd = $pdo->prepare(
+                "UPDATE invoice_items SET payment_status = 'paid', paid_at = NOW() WHERE id = ? AND payment_status = 'unpaid'"
+            );
 
             foreach ($rows as $row) {
                 $amount = Money::normalize((string) ($row['company_price'] ?? '0'));
@@ -65,6 +81,24 @@ final class SettlementService
         } catch (\Throwable $e) {
             Db::rollBack();
             throw $e;
+        }
+    }
+
+    private static function ensureBillNoColumn(PDO $pdo): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        try {
+            $check = $pdo->query("SHOW COLUMNS FROM settlements LIKE 'bill_no'");
+            if ($check && $check->fetch()) {
+                return;
+            }
+            $pdo->exec('ALTER TABLE settlements ADD COLUMN bill_no VARCHAR(80) NULL AFTER invoice_id');
+        } catch (\Throwable $e) {
+            // Column may already exist on concurrent deploy
         }
     }
 }

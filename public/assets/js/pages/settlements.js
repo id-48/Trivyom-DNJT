@@ -1,7 +1,6 @@
 import { api, escapeHtml, formatMoneyInr } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
-import { createSearchSelect } from '../ui/searchSelect.js';
 import { openDialog } from '../ui/dialog.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
@@ -32,7 +31,7 @@ if (root) {
         tableBody.innerHTML = `<tr><td colspan="5">${emptyStateHtml({
           icon: 'wallet',
           title: 'No companies',
-          text: 'Add companies and auction lots to settle payments.',
+          text: 'Add companies and set INR amounts on invoice lots.',
         })}</td></tr>`;
       } else {
         tableBody.innerHTML = rows
@@ -43,7 +42,7 @@ if (root) {
             <td data-label="Paid" class="money text-success">${formatMoneyInr(row.paid_amount)}</td>
             <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoneyInr(row.pending_amount)}</td>
             <td data-label="">
-              <button type="button" class="btn btn-outline" data-settle="${row.id}" data-no-expand>Settle</button>
+              <button type="button" class="btn btn-outline" data-settle="${row.id}">Settle</button>
             </td>
           </tr>`
           )
@@ -70,53 +69,41 @@ if (root) {
     body.innerHTML = `
       <p class="text-muted text-sm" style="margin-bottom:16px">Company: <strong>${escapeHtml(companyName)}</strong></p>
       <div class="field">
-        <label class="field__label">Bill No</label>
-        <div data-bill-select></div>
+        <label class="field__label" for="bill-no">Bill No *</label>
+        <input class="input" id="bill-no" data-bill-no placeholder="Enter bill number" autocomplete="off" />
       </div>
-      <div class="field" data-lots-field hidden>
+      <div class="field">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <label class="field__label" style="margin:0">Lots</label>
           <button type="button" class="btn btn-ghost text-sm" data-select-all>Select all</button>
         </div>
-        <input class="input" data-lot-search placeholder="Search lots…" style="margin-bottom:8px" />
-        <div class="check-list" data-lot-list></div>
+        <input class="input" data-lot-search placeholder="Search lot no…" style="margin-bottom:8px" autocomplete="off" />
+        <div class="check-list" data-lot-list><div class="skeleton skeleton-row"></div></div>
         <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>₹0.00</strong></p>
       </div>
     `;
 
-    let billSelect = null;
-    let selectedItems = new Set();
     let itemsData = [];
+    const selectedItems = new Set();
 
-    const billMount = body.querySelector('[data-bill-select]');
-    billSelect = createSearchSelect(billMount, {
-      placeholder: 'Choose invoice / bill…',
-      fetchUrl: () => `/api/settlements/companies/${companyId}/bills`,
-      mapRow: (row) => ({
-        id: row.id,
-        label: `Bidcard ${row.bidcard_no} · Auction #${row.auction_no}`,
-        meta: row.client_name || '',
-      }),
-      onChange: async (opt) => {
-        selectedItems.clear();
-        itemsData = [];
-        const lotsField = body.querySelector('[data-lots-field]');
-        const list = body.querySelector('[data-lot-list]');
-        if (!opt) {
-          lotsField.hidden = true;
-          return;
-        }
-        lotsField.hidden = false;
-        list.innerHTML = '<div class="skeleton skeleton-row"></div>';
-        try {
-          const res = await api(`/api/settlements/companies/${companyId}/items?invoice_id=${opt.id}`);
-          itemsData = res.data || [];
-          renderLotList();
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      },
-    });
+    async function fetchLots(q = '') {
+      const list = body.querySelector('[data-lot-list]');
+      list.innerHTML = '<div class="skeleton skeleton-row"></div>';
+      try {
+        const qs = new URLSearchParams();
+        if (q) qs.set('q', q);
+        const res = await api(`/api/settlements/companies/${companyId}/items?${qs}`);
+        itemsData = res.data || [];
+        // keep selection only for still-visible ids
+        const ids = new Set(itemsData.map((i) => String(i.id)));
+        [...selectedItems].forEach((id) => {
+          if (!ids.has(id)) selectedItems.delete(id);
+        });
+        renderLotList();
+      } catch (err) {
+        list.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
+      }
+    }
 
     function updateTotal() {
       let sum = 0;
@@ -128,24 +115,22 @@ if (root) {
       body.querySelector('[data-selected-total]').textContent = formatMoneyInr(sum);
     }
 
-    function renderLotList(filter = '') {
+    function renderLotList() {
       const list = body.querySelector('[data-lot-list]');
-      const q = filter.trim().toLowerCase();
-      const filtered = itemsData.filter((item) => {
-        const title = (item.title || '').toLowerCase();
-        return String(item.lot_no).includes(q) || title.includes(q);
-      });
-      if (!filtered.length) {
+      if (!itemsData.length) {
         list.innerHTML = '<div class="search-select__empty">No unpaid lots</div>';
         updateTotal();
         return;
       }
-      list.innerHTML = filtered
+      list.innerHTML = itemsData
         .map(
           (item) => `<label class="check-list__item">
           <input type="checkbox" value="${item.id}" ${selectedItems.has(String(item.id)) ? 'checked' : ''} />
-          <span><strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '')}<br />
-          <span class="money">${formatMoneyInr(item.company_price)}</span></span>
+          <span>
+            <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '')}<br />
+            <span class="text-sm text-muted">Auction #${escapeHtml(String(item.auction_no))} · Bidcard ${escapeHtml(item.bidcard_no || '')}</span><br />
+            <span class="money">${formatMoneyInr(item.company_price)}</span>
+          </span>
         </label>`
         )
         .join('');
@@ -159,25 +144,27 @@ if (root) {
       updateTotal();
     }
 
+    let searchDebounce;
     body.querySelector('[data-lot-search]')?.addEventListener('input', (e) => {
-      renderLotList(e.target.value);
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => fetchLots(e.target.value.trim()), 250);
     });
 
     body.querySelector('[data-select-all]')?.addEventListener('click', () => {
       itemsData.forEach((item) => selectedItems.add(String(item.id)));
-      renderLotList(body.querySelector('[data-lot-search]').value);
+      renderLotList();
     });
 
-    await billSelect.load();
+    await fetchLots('');
 
     await openDialog({
       title: 'Record settlement',
       body,
-      confirmLabel: 'Submit',
+      confirmLabel: 'Mark paid',
       onConfirm: async () => {
-        const invoiceId = billSelect.getValue();
-        if (!invoiceId) {
-          toast('Select a bill', 'error');
+        const billNo = body.querySelector('[data-bill-no]')?.value?.trim() || '';
+        if (!billNo) {
+          toast('Enter bill number', 'error');
           throw new Error('validation');
         }
         if (!selectedItems.size) {
@@ -187,8 +174,8 @@ if (root) {
         await api('/api/settlements', {
           method: 'POST',
           json: {
-            company_id: companyId,
-            invoice_id: invoiceId,
+            company_id: Number(companyId),
+            bill_no: billNo,
             item_ids: [...selectedItems].map((id) => parseInt(id, 10)),
           },
         });

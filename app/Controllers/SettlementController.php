@@ -43,6 +43,7 @@ final class SettlementController
         $pages = max(1, (int) ceil($total / $perPage));
         $offset = ($page - 1) * $perPage;
 
+        // Totals = sum of INR company_price values entered on invoice lots
         $sql = "SELECT c.id, c.name,
                   COALESCE(SUM(ii.company_price), 0) AS total_amount,
                   COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
@@ -71,49 +72,44 @@ final class SettlementController
         ]);
     }
 
-    public function bills(Request $request): void
-    {
-        $companyId = (int) $request->param('id');
-        $sql = "SELECT DISTINCT i.id, i.bidcard_no, i.client_name, a.auction_no
-                FROM invoices i
-                JOIN auctions a ON a.id = i.auction_id
-                JOIN invoice_items ii ON ii.invoice_id = i.id
-                WHERE ii.company_id = ? AND ii.payment_status = 'unpaid'
-                ORDER BY i.created_at DESC";
-        $stmt = Db::pdo()->prepare($sql);
-        $stmt->execute([$companyId]);
-        Response::json(true, $stmt->fetchAll(PDO::FETCH_ASSOC));
-    }
-
+    /** Unpaid lots for a company (lot no + title), optional lot_no search */
     public function items(Request $request): void
     {
         $companyId = (int) $request->param('id');
-        $invoiceId = (int) $request->query('invoice_id', '0');
-        if ($invoiceId <= 0) {
-            Response::json(false, null, 'invoice_id required', null, 422);
-            return;
+        $q = trim((string) $request->query('q', ''));
+
+        $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\'';
+        $params = [$companyId];
+        if ($q !== '') {
+            $where .= ' AND (CAST(ii.lot_no AS CHAR) LIKE ? OR COALESCE(al.title, al.final_title, \'\') LIKE ?)';
+            $like = '%' . $q . '%';
+            $params[] = $like;
+            $params[] = $like;
         }
-        $sql = "SELECT ii.id, ii.lot_no, ii.company_price,
+
+        $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.invoice_id, i.bidcard_no, a.auction_no,
                        COALESCE(al.title, al.final_title, CONCAT('Lot ', ii.lot_no)) AS title
                 FROM invoice_items ii
+                JOIN invoices i ON i.id = ii.invoice_id
+                JOIN auctions a ON a.id = i.auction_id
                 LEFT JOIN auction_lots al ON al.id = ii.auction_lot_id
-                WHERE ii.company_id = ? AND ii.invoice_id = ? AND ii.payment_status = 'unpaid'
+                WHERE {$where}
                 ORDER BY ii.lot_no ASC";
         $stmt = Db::pdo()->prepare($sql);
-        $stmt->execute([$companyId, $invoiceId]);
+        $stmt->execute($params);
         Response::json(true, $stmt->fetchAll(PDO::FETCH_ASSOC));
     }
 
     public function store(Request $request): void
     {
         $companyId = (int) $request->input('company_id', 0);
-        $invoiceId = (int) $request->input('invoice_id', 0);
+        $billNo = (string) $request->input('bill_no', '');
         $itemIds = $request->input('item_ids', []);
         if (!is_array($itemIds)) {
             $itemIds = [];
         }
         try {
-            $result = (new SettlementService())->settle($companyId, $invoiceId, $itemIds);
+            $result = (new SettlementService())->settle($companyId, $itemIds, $billNo);
             Response::json(true, $result);
         } catch (\InvalidArgumentException $e) {
             Response::json(false, null, $e->getMessage(), null, 422);
