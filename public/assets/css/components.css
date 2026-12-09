@@ -597,14 +597,18 @@
   }
 }
 
-/* Pager — « < Page [n] of N > » (table/card footer) */
+/* Pager — below table/card, not inside it */
+[data-pagination] {
+  margin-top: 12px;
+}
+
 .pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 16px 20px;
-  padding: 16px 12px 12px;
+  padding: 8px 4px 4px;
   border-top: none;
 }
 

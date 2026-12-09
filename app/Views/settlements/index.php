@@ -9,25 +9,27 @@ declare(strict_types=1);
     </div>
 </header>
 
-<section class="card card--flush" data-page="settlements">
-    <div class="toolbar">
-        <input class="input" type="search" data-search placeholder="Search company…" autocomplete="off">
-    </div>
-    <div class="table-wrap">
-        <table class="data-table data-table--responsive">
-            <thead>
-                <tr>
-                    <th>Company</th>
-                    <th>Total</th>
-                    <th>Paid</th>
-                    <th>Pending</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody data-table-body>
-                <tr><td colspan="5"><div class="skeleton skeleton-row"></div></td></tr>
-            </tbody>
-        </table>
+<section data-page="settlements">
+    <div class="card card--flush">
+        <div class="toolbar">
+            <input class="input" type="search" data-search placeholder="Search company…" autocomplete="off">
+        </div>
+        <div class="table-wrap">
+            <table class="data-table data-table--responsive">
+                <thead>
+                    <tr>
+                        <th>Company</th>
+                        <th>Total</th>
+                        <th>Paid</th>
+                        <th>Pending</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody data-table-body>
+                    <tr><td colspan="5"><div class="skeleton skeleton-row"></div></td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
     <div data-pagination></div>
 </section>
