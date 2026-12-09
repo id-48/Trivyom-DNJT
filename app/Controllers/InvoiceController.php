@@ -61,7 +61,33 @@ final class InvoiceController
                 LIMIT {$perPage} OFFSET {$offset}";
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        Response::json(true, $stmt->fetchAll(PDO::FETCH_ASSOC), null, [
+        $invoices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $itemsByInvoice = [];
+        if ($invoices !== []) {
+            $ids = array_map(static fn(array $row): int => (int) $row['id'], $invoices);
+            $placeholders = implode(',', array_fill(0, count($ids), '?'));
+            $itemSql = "SELECT ii.*, c.name AS company_name,
+                               COALESCE(al.title, al.final_title) AS title,
+                               COALESCE(al.description, '') AS description
+                        FROM invoice_items ii
+                        LEFT JOIN companies c ON c.id = ii.company_id
+                        LEFT JOIN auction_lots al ON al.id = ii.auction_lot_id
+                        WHERE ii.invoice_id IN ({$placeholders})
+                        ORDER BY ii.lot_no ASC";
+            $itemStmt = $pdo->prepare($itemSql);
+            $itemStmt->execute($ids);
+            foreach ($itemStmt->fetchAll(PDO::FETCH_ASSOC) as $item) {
+                $itemsByInvoice[(int) $item['invoice_id']][] = $item;
+            }
+        }
+
+        foreach ($invoices as &$inv) {
+            $inv['items'] = $itemsByInvoice[(int) $inv['id']] ?? [];
+        }
+        unset($inv);
+
+        Response::json(true, $invoices, null, [
             'page' => $page,
             'per_page' => $perPage,
             'total' => $total,
@@ -279,12 +305,13 @@ final class InvoiceController
         }
 
         $upd = $pdo->prepare(
-            'UPDATE invoice_items SET company_id = ?, certificate_number = ?, company_price = ?, payment_status = ?, paid_at = ?, notes = ? WHERE id = ?'
+            'UPDATE invoice_items SET company_id = ?, certificate_number = ?, company_price = ?, price_currency = ?, payment_status = ?, paid_at = ?, notes = ? WHERE id = ?'
         );
         $upd->execute([
             $companyId !== '' && $companyId !== null ? (int) $companyId : null,
             $cert !== '' ? (string) $cert : null,
             $price !== null && $price !== '' ? Money::normalize((string) $price) : null,
+            'INR',
             $payment,
             $paidAt,
             $notes !== '' ? (string) $notes : null,

@@ -9,14 +9,13 @@ if (root) {
   const tableBody = root.querySelector('[data-table-body]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  // Button lives in page header (outside [data-page])
   const addBtn = document.querySelector('[data-add]');
 
   let state = readPaginationFromUrl();
 
   async function load() {
     writePaginationToUrl(state);
-    tableBody.innerHTML = `<tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="3"><div class="skeleton skeleton-row"></div></td></tr>`;
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -30,7 +29,7 @@ if (root) {
       if (countEl) countEl.textContent = `${formatInt(meta.total || 0)} companies`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+        tableBody.innerHTML = `<tr><td colspan="3">${emptyStateHtml({
           icon: 'building',
           title: 'No companies',
           text: 'Add your first supplier company.',
@@ -43,11 +42,8 @@ if (root) {
             return `<tr>
               <td data-label="#">${num}</td>
               <td data-label="Name"><span class="chip chip--truncate">${escapeHtml(row.name)}</span></td>
-              <td data-label="Phone">${escapeHtml(row.phone || '—')}</td>
-              <td data-label="Email">${escapeHtml(row.email || '—')}</td>
-              <td data-label="Lots">${formatInt(row.lots_count)}</td>
               <td data-label="Actions">
-                <div class="data-table__actions" data-no-expand>
+                <div class="data-table__actions">
                   <button type="button" class="btn btn-icon btn-ghost" data-edit="${row.id}" aria-label="Edit">
                     <svg class="icon"><use href="#icon-pencil"></use></svg>
                   </button>
@@ -73,7 +69,7 @@ if (root) {
       });
     } catch (err) {
       toast(err.message, 'error');
-      tableBody.innerHTML = `<tr><td colspan="6" class="text-danger">${escapeHtml(err.message)}</td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="3" class="text-danger">${escapeHtml(err.message)}</td></tr>`;
     }
   }
 
@@ -83,18 +79,6 @@ if (root) {
       <div class="field">
         <label class="field__label" for="co-name">Name *</label>
         <input class="input" id="co-name" name="name" required value="${escapeHtml(row.name || '')}" />
-      </div>
-      <div class="field">
-        <label class="field__label" for="co-phone">Phone</label>
-        <input class="input" id="co-phone" name="phone" value="${escapeHtml(row.phone || '')}" />
-      </div>
-      <div class="field">
-        <label class="field__label" for="co-email">Email</label>
-        <input class="input" id="co-email" name="email" type="email" value="${escapeHtml(row.email || '')}" />
-      </div>
-      <div class="field">
-        <label class="field__label" for="co-address">Address</label>
-        <textarea class="textarea" id="co-address" name="address">${escapeHtml(row.address || '')}</textarea>
       </div>
     `;
     return form;

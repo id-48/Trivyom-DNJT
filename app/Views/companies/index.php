@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 <section class="card card--flush" data-page="companies">
     <div class="toolbar">
-        <input class="input" type="search" data-search placeholder="Search name, phone, email…" autocomplete="off">
+        <input class="input" type="search" data-search placeholder="Search name…" autocomplete="off">
     </div>
     <div class="table-wrap">
         <table class="data-table data-table--responsive">
@@ -24,14 +24,11 @@ declare(strict_types=1);
                 <tr>
                     <th>#</th>
                     <th>Name</th>
-                    <th>Phone</th>
-                    <th>Email</th>
-                    <th>Lots</th>
                     <th></th>
                 </tr>
             </thead>
             <tbody data-table-body>
-                <tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>
+                <tr><td colspan="3"><div class="skeleton skeleton-row"></div></td></tr>
             </tbody>
         </table>
     </div>

@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatMoney } from '../api.js';
+import { api, escapeHtml, formatMoneyInr } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
@@ -39,9 +39,9 @@ if (root) {
           .map(
             (row) => `<tr class="settlement-row" data-company-id="${row.id}">
             <td data-label="Company"><span class="chip">${escapeHtml(row.name)}</span></td>
-            <td data-label="Total" class="money">${formatMoney(row.total_amount)}</td>
-            <td data-label="Paid" class="money text-success">${formatMoney(row.paid_amount)}</td>
-            <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoney(row.pending_amount)}</td>
+            <td data-label="Total" class="money">${formatMoneyInr(row.total_amount)}</td>
+            <td data-label="Paid" class="money text-success">${formatMoneyInr(row.paid_amount)}</td>
+            <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoneyInr(row.pending_amount)}</td>
             <td data-label="">
               <button type="button" class="btn btn-outline" data-settle="${row.id}" data-no-expand>Settle</button>
             </td>
@@ -80,7 +80,7 @@ if (root) {
         </div>
         <input class="input" data-lot-search placeholder="Search lots…" style="margin-bottom:8px" />
         <div class="check-list" data-lot-list></div>
-        <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>$0.00</strong></p>
+        <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>₹0.00</strong></p>
       </div>
     `;
 
@@ -125,7 +125,7 @@ if (root) {
           sum += parseFloat(item.company_price) || 0;
         }
       });
-      body.querySelector('[data-selected-total]').textContent = formatMoney(sum);
+      body.querySelector('[data-selected-total]').textContent = formatMoneyInr(sum);
     }
 
     function renderLotList(filter = '') {
@@ -145,7 +145,7 @@ if (root) {
           (item) => `<label class="check-list__item">
           <input type="checkbox" value="${item.id}" ${selectedItems.has(String(item.id)) ? 'checked' : ''} />
           <span><strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '')}<br />
-          <span class="money">${formatMoney(item.company_price)}</span></span>
+          <span class="money">${formatMoneyInr(item.company_price)}</span></span>
         </label>`
         )
         .join('');

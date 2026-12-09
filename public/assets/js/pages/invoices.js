@@ -1,8 +1,7 @@
-import { api, baseUrl, escapeHtml, formatMoney } from '../api.js';
+import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../api.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
-import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
@@ -11,12 +10,10 @@ if (root) {
   const listEl = root.querySelector('[data-invoice-list]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  // Button lives in page header (outside [data-page])
   const addBtn = document.querySelector('[data-add]');
   const filters = root.querySelectorAll('[data-status-filter]');
 
   let state = { ...readPaginationFromUrl(), status: readPaginationFromUrl().status || '' };
-  const loadedItems = new Map();
 
   function statusBadge(status) {
     return status === 'paid'
@@ -26,7 +23,7 @@ if (root) {
 
   async function load() {
     writePaginationToUrl(state);
-    listEl.innerHTML = '<div class="skeleton skeleton-row"></div>'.repeat(3);
+    listEl.innerHTML = '<div class="skeleton skeleton-row"></div>'.repeat(2);
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -49,15 +46,8 @@ if (root) {
         })}</div>`;
         paginationEl.innerHTML = '';
       } else {
-        listEl.className = 'expand-list';
-        listEl.innerHTML = rows.map((inv) => renderInvoiceCard(inv)).join('');
-        bindExpandRows(listEl);
-        listEl.querySelectorAll('.expand-card').forEach((card) => {
-          card.addEventListener('expand:open', () => {
-            const id = card.dataset.invoiceId;
-            loadInvoiceItems(id, card);
-          });
-        });
+        listEl.className = 'invoice-list';
+        listEl.innerHTML = rows.map((inv) => renderInvoiceBlock(inv)).join('');
         renderPagination(paginationEl, {
           page: meta.page || state.page,
           perPage: meta.per_page || state.per_page,
@@ -74,211 +64,93 @@ if (root) {
     }
   }
 
-  function renderInvoiceCard(inv) {
-    return `<article class="expand-card" data-invoice-id="${inv.id}" data-on-expand aria-expanded="false">
-      <div class="expand-card__summary">
-        <div class="expand-card__main">
-          <div class="expand-card__grid">
-            <div class="expand-card__field"><div class="label">Auction</div><div>#${escapeHtml(String(inv.auction_no))}</div></div>
-            <div class="expand-card__field"><div class="label">Client</div><div>${escapeHtml(inv.client_name)}</div></div>
-            <div class="expand-card__field"><div class="label">Receipts</div><div class="money">${formatMoney(inv.receipts_total)}</div></div>
-            <div class="expand-card__field"><div class="label">Status</div><div>${statusBadge(inv.status)}</div></div>
-          </div>
+  function renderInvoiceBlock(inv) {
+    const pdfUrl = `${baseUrl().replace(/\/$/, '')}/invoices/${inv.id}/pdf`;
+    const items = inv.items || [];
+    const rows =
+      items.length === 0
+        ? `<tr><td colspan="8"><p class="text-muted" style="padding:12px">No line items.</p></td></tr>`
+        : items.map((item) => renderItemRow(item)).join('');
+
+    return `<article class="invoice-block" data-invoice-id="${inv.id}">
+      <header class="invoice-block__head">
+        <div class="invoice-block__meta">
+          <span><strong>Auction</strong> #${escapeHtml(String(inv.auction_no))}</span>
+          <span><strong>Client</strong> ${escapeHtml(inv.client_name || '—')}</span>
+          <span><strong>Bidcard</strong> ${escapeHtml(inv.bidcard_no || '—')}</span>
+          <span class="money"><strong>Receipts</strong> ${formatMoney(inv.receipts_total)}</span>
+          ${statusBadge(inv.status)}
         </div>
-        <div class="expand-card__actions" data-no-expand>
-          <button type="button" class="btn btn-icon btn-ghost" data-edit-status="${inv.id}" aria-label="Edit status">
-            <svg class="icon"><use href="#icon-pencil"></use></svg>
-          </button>
-          <button type="button" class="btn btn-icon btn-danger-soft" data-delete-invoice="${inv.id}" aria-label="Delete">
-            <svg class="icon"><use href="#icon-trash"></use></svg>
-          </button>
+        <div class="invoice-block__actions">
+          <a class="btn btn-outline" href="${pdfUrl}" target="_blank" rel="noopener">PDF</a>
+          <button type="button" class="btn btn-outline" data-edit-status="${inv.id}">Status</button>
+          <button type="button" class="btn btn-danger" data-delete-invoice="${inv.id}">Delete</button>
         </div>
+      </header>
+      <div class="table-wrap">
+        <table class="data-table data-table--responsive">
+          <thead>
+            <tr>
+              <th>Lot</th>
+              <th>Title / Description</th>
+              <th>Invoice</th>
+              <th>Company</th>
+              <th>Certificate</th>
+              <th>Price</th>
+              <th>Payment</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
       </div>
-      <button type="button" class="btn btn-icon btn-outline expand-card__toggle expand-card__chevron" aria-label="Toggle details" data-no-expand>
-        <svg class="icon expand-card__chevron"><use href="#icon-chevron-down"></use></svg>
-      </button>
-      <div class="expand-card__body">
-        <div class="expand-card__inner">
-          <div class="expand-card__content" data-items-host>
-            <div class="skeleton skeleton-row"></div>
-          </div>
-        </div>
-      </div>
+      <footer class="invoice-block__footer">
+        <span>Lot total <span class="money">${formatMoney(inv.lot_total)}</span></span>
+        <span>Buyers premium <span class="money">${formatMoney(inv.buyers_premium_total)}</span></span>
+        <span>Charges <span class="money">${formatMoney(inv.charges_total)}</span></span>
+        <span>Surcharge <span class="money">${formatMoney(inv.surcharge_total)}</span></span>
+        <span>Balance <span class="money">${formatMoney(inv.customer_balance)}</span></span>
+      </footer>
     </article>`;
   }
 
-  async function loadInvoiceItems(invoiceId, card) {
-    const key = String(invoiceId);
-    if (loadedItems.has(key)) return;
-    const host = card.querySelector('[data-items-host]');
-    try {
-      const res = await api(`/api/invoices/${invoiceId}/items`);
-      loadedItems.set(key, res.data);
-      host.innerHTML = renderItemsPanel(res.data);
-      wireItemActions(host, invoiceId);
-    } catch (err) {
-      host.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
-    }
-  }
-
-  function renderItemsPanel(data) {
-    const inv = data.invoice;
-    const items = data.items || [];
-    const pdfUrl = `${baseUrl().replace(/\/$/, '')}/invoices/${inv.id}/pdf`;
-
-    const rows =
-      items.length === 0
-        ? '<p class="text-muted">No line items.</p>'
-        : `<div class="table-wrap"><table class="data-table data-table--responsive lot-items-table">
-        <thead><tr>
-          <th>Lot</th><th>Title</th><th>Description</th><th>Invoice</th><th>Company</th><th>Cert</th><th>Price</th><th>Payment</th><th></th>
-        </tr></thead>
-        <tbody>${items.map((item) => renderItemRow(item)).join('')}</tbody>
-      </table></div>`;
-
-    return `
-      ${rows}
-      <dl class="invoice-footer-totals">
-        <div><dt>Lot total</dt><dd class="money">${formatMoney(inv.lot_total)}</dd></div>
-        <div><dt>Buyers premium</dt><dd class="money">${formatMoney(inv.buyers_premium_total)}</dd></div>
-        <div><dt>Charges</dt><dd class="money">${formatMoney(inv.charges_total)}</dd></div>
-        <div><dt>Receipts</dt><dd class="money">${formatMoney(inv.receipts_total)}</dd></div>
-        <div><dt>Surcharge</dt><dd class="money">${formatMoney(inv.surcharge_total)}</dd></div>
-        <div><dt>Balance</dt><dd class="money">${formatMoney(inv.customer_balance)}</dd></div>
-      </dl>
-      <a class="btn btn-outline" style="margin-top:12px" href="${pdfUrl}" target="_blank" rel="noopener" data-no-expand>View PDF</a>
-    `;
-  }
-
   function renderItemRow(item) {
-    const pay =
-      item.payment_status === 'paid'
-        ? '<span class="badge badge--paid">Paid</span>'
-        : '<span class="badge badge--unpaid">Unpaid</span>';
-    const notes = item.notes ? `<div class="chip" style="margin-top:6px">${escapeHtml(item.notes)}</div>` : '';
+    const pay = statusBadge(item.payment_status === 'paid' ? 'paid' : 'unpaid');
+    const notes = item.notes
+      ? `<div class="invoice-block__notes"><span class="chip">${escapeHtml(item.notes)}</span></div>`
+      : '';
     return `<tr data-item-id="${item.id}">
       <td data-label="Lot">${escapeHtml(String(item.lot_no))}</td>
-      <td data-label="Title">${escapeHtml(item.title || '—')}</td>
-      <td data-label="Description">
-        <div class="lot-desc" data-desc>${escapeHtml(item.description || '—')}</div>
-        ${item.description && item.description.length > 80 ? '<button type="button" class="btn btn-ghost text-sm" data-more-desc data-no-expand>more</button>' : ''}
+      <td data-label="Title / Description">
+        <div class="invoice-block__product">
+          <strong>${escapeHtml(item.title || '—')}</strong>
+          <div class="lot-desc">${escapeHtml(item.description || '')}</div>
+          ${notes}
+        </div>
       </td>
       <td data-label="Invoice" class="money">${formatMoney(item.invoice_amount)}</td>
-      <td data-label="Company">
-        <span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span>
-        <button type="button" class="btn btn-ghost text-sm" data-change-company="${item.id}" data-no-expand>Change</button>
-      </td>
-      <td data-label="Cert">${escapeHtml(item.certificate_number || '—')}</td>
-      <td data-label="Price" class="money">${formatMoney(item.company_price)}</td>
+      <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span></td>
+      <td data-label="Certificate">${escapeHtml(item.certificate_number || '—')}</td>
+      <td data-label="Price" class="money">${formatMoneyInr(item.company_price)}</td>
       <td data-label="Payment">${pay}</td>
       <td data-label="">
-        <button type="button" class="btn btn-icon btn-ghost" data-edit-item="${item.id}" data-no-expand aria-label="Edit lot">
-          <svg class="icon"><use href="#icon-pencil"></use></svg>
-        </button>
+        <button type="button" class="btn btn-outline" data-edit-item="${item.id}" data-invoice-id="${item.invoice_id}">Edit</button>
       </td>
-    </tr>${notes ? `<tr><td colspan="9">${notes}</td></tr>` : ''}`;
-  }
-
-  function wireItemActions(host, invoiceId) {
-    host.querySelectorAll('[data-more-desc]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const desc = btn.previousElementSibling;
-        desc?.classList.toggle('is-expanded');
-        btn.textContent = desc?.classList.contains('is-expanded') ? 'less' : 'more';
-      });
-    });
-
-    host.querySelectorAll('[data-edit-item]').forEach((btn) => {
-      btn.addEventListener('click', () => openItemEdit(btn.getAttribute('data-edit-item'), invoiceId, host));
-    });
-
-    host.querySelectorAll('[data-change-company]').forEach((btn) => {
-      btn.addEventListener('click', () => openCompanyQuickChange(btn.getAttribute('data-change-company'), invoiceId, host));
-    });
-  }
-
-  async function openCompanyQuickChange(itemId, invoiceId, host) {
-    const body = document.createElement('div');
-    body.innerHTML = '<div data-co-select></div>';
-    let select = createSearchSelect(body.querySelector('[data-co-select]'), {
-      placeholder: 'Select company…',
-      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
-    });
-    await select.load('');
-    await openDialog({
-      title: 'Change company',
-      body,
-      onConfirm: async () => {
-        const companyId = select.getValue();
-        if (!companyId) {
-          toast('Select a company', 'error');
-          throw new Error('validation');
-        }
-        await api(`/api/invoice-items/${itemId}`, { method: 'PATCH', json: { company_id: companyId } });
-        toast('Company updated', 'success');
-        loadedItems.delete(String(invoiceId));
-        const card = root.querySelector(`[data-invoice-id="${invoiceId}"]`);
-        if (card) loadInvoiceItems(invoiceId, card);
-        else load();
-      },
-    });
-  }
-
-  async function openItemEdit(itemId, invoiceId, host) {
-    const res = await api(`/api/invoices/${invoiceId}/items`);
-    const item = (res.data.items || []).find((i) => String(i.id) === String(itemId));
-    if (!item) return;
-
-    const form = document.createElement('form');
-    form.innerHTML = `
-      <div class="field"><label class="field__label">Certificate</label>
-        <input class="input" name="certificate_number" value="${escapeHtml(item.certificate_number || '')}" /></div>
-      <div class="field"><label class="field__label">Company price</label>
-        <input class="input" name="company_price" inputmode="decimal" value="${escapeHtml(item.company_price ?? '')}" /></div>
-      <div class="field"><label class="field__label">Payment status</label>
-        <select class="select" name="payment_status">
-          <option value="unpaid"${item.payment_status === 'unpaid' ? ' selected' : ''}>Unpaid</option>
-          <option value="paid"${item.payment_status === 'paid' ? ' selected' : ''}>Paid</option>
-        </select></div>
-      <div class="field"><label class="field__label">Notes</label>
-        <textarea class="textarea" name="notes">${escapeHtml(item.notes || '')}</textarea></div>
-      <div class="field"><label class="field__label">Company</label><div data-co-select></div></div>
-    `;
-    const select = createSearchSelect(form.querySelector('[data-co-select]'), {
-      placeholder: 'Company…',
-      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
-    });
-    if (item.company_id) await select.load('');
-
-    await openDialog({
-      title: `Edit lot ${item.lot_no}`,
-      body: form,
-      onConfirm: async () => {
-        const fd = new FormData(form);
-        const payload = Object.fromEntries(fd.entries());
-        const cid = select.getValue();
-        if (cid) payload.company_id = cid;
-        await api(`/api/invoice-items/${itemId}`, { method: 'PATCH', json: payload });
-        toast('Lot updated', 'success');
-        loadedItems.delete(String(invoiceId));
-        const card = root.querySelector(`[data-invoice-id="${invoiceId}"]`);
-        const innerHost = card?.querySelector('[data-items-host]');
-        if (innerHost) {
-          loadedItems.delete(String(invoiceId));
-          await loadInvoiceItems(invoiceId, card);
-        }
-      },
-    });
+    </tr>`;
   }
 
   listEl.addEventListener('click', async (e) => {
+    const editItem = e.target.closest('[data-edit-item]');
     const editStatus = e.target.closest('[data-edit-status]');
     const delInv = e.target.closest('[data-delete-invoice]');
+
+    if (editItem) {
+      const itemId = editItem.getAttribute('data-edit-item');
+      const invoiceId = editItem.getAttribute('data-invoice-id');
+      await openItemEdit(itemId, invoiceId);
+    }
     if (editStatus) {
-      const id = editStatus.getAttribute('data-edit-status');
-      await openStatusDialog(id);
+      await openStatusDialog(editStatus.getAttribute('data-edit-status'));
     }
     if (delInv) {
       const id = delInv.getAttribute('data-delete-invoice');
@@ -287,13 +159,58 @@ if (root) {
       try {
         await api(`/api/invoices/${id}`, { method: 'DELETE' });
         toast('Invoice deleted', 'success');
-        loadedItems.delete(id);
         load();
       } catch (err) {
         toast(err.message, 'error');
       }
     }
   });
+
+  async function openItemEdit(itemId, invoiceId) {
+    const res = await api(`/api/invoices/${invoiceId}/items`);
+    const item = (res.data.items || []).find((i) => String(i.id) === String(itemId));
+    if (!item) return;
+
+    const form = document.createElement('form');
+    form.innerHTML = `
+      <div class="field"><label class="field__label">Company</label><div data-co-select></div></div>
+      <div class="field"><label class="field__label">Certificate Number</label>
+        <input class="input" name="certificate_number" value="${escapeHtml(item.certificate_number || '')}" /></div>
+      <div class="field"><label class="field__label">Price (INR)</label>
+        <input class="input" name="company_price" inputmode="decimal" value="${escapeHtml(item.company_price ?? '')}" /></div>
+      <div class="field"><label class="field__label">Payment status</label>
+        <select class="select" name="payment_status">
+          <option value="unpaid"${item.payment_status === 'unpaid' ? ' selected' : ''}>Unpaid</option>
+          <option value="paid"${item.payment_status === 'paid' ? ' selected' : ''}>Paid</option>
+        </select></div>
+      <div class="field"><label class="field__label">Notes</label>
+        <textarea class="textarea" name="notes">${escapeHtml(item.notes || '')}</textarea></div>
+    `;
+    const select = createSearchSelect(form.querySelector('[data-co-select]'), {
+      placeholder: 'Company…',
+      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
+      mapRow: (row) => ({ id: row.id, label: row.name }),
+      options: item.company_id
+        ? [{ id: item.company_id, label: item.company_name || `Company #${item.company_id}` }]
+        : [],
+      value: item.company_id || null,
+    });
+    select.load('').catch(() => {});
+
+    await openDialog({
+      title: `Edit lot ${item.lot_no}`,
+      body: form,
+      onConfirm: async () => {
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        const cid = select.getValue();
+        payload.company_id = cid || null;
+        await api(`/api/invoice-items/${itemId}`, { method: 'PATCH', json: payload });
+        toast('Lot updated', 'success');
+        load();
+      },
+    });
+  }
 
   async function openStatusDialog(invoiceId) {
     const form = document.createElement('form');
@@ -310,8 +227,7 @@ if (root) {
       title: 'Edit invoice status',
       body: form,
       onConfirm: async () => {
-        const status = form.status.value;
-        await api(`/api/invoices/${invoiceId}/status`, { method: 'PATCH', json: { status } });
+        await api(`/api/invoices/${invoiceId}/status`, { method: 'PATCH', json: { status: form.status.value } });
         toast('Status updated', 'success');
         load();
       },
@@ -328,28 +244,19 @@ if (root) {
   async function openAddInvoiceDialog() {
     const shell = document.createElement('div');
     shell.innerHTML = `
-      <div class="steps">
-        <div class="steps__item is-active" data-step-ind="1"></div>
-        <div class="steps__item" data-step-ind="2"></div>
-      </div>
-      <div data-step="1">
-        <div class="field"><label class="field__label">Auction *</label><div data-auction-select></div></div>
-        <div class="field">
-          <label class="field__label">Invoice PDF *</label>
-          <div class="dropzone" data-pdf-drop tabindex="0">
-            <svg class="icon" style="margin:0 auto 8px;color:var(--ink-3)"><use href="#icon-upload"></use></svg>
-            <div>Drop PDF or click to browse</div>
-            <div class="dropzone__file" data-pdf-name hidden></div>
-            <input type="file" accept=".pdf,application/pdf" hidden />
-          </div>
+      <div class="field"><label class="field__label">Auction *</label><div data-auction-select></div></div>
+      <div class="field">
+        <label class="field__label">Invoice PDF *</label>
+        <div class="dropzone" data-pdf-drop tabindex="0">
+          <svg class="icon" style="margin:0 auto 8px;color:var(--ink-3)"><use href="#icon-upload"></use></svg>
+          <div>Drop PDF or click to browse</div>
+          <div class="dropzone__file" data-pdf-name hidden></div>
+          <input type="file" accept=".pdf,application/pdf" hidden />
         </div>
-        <button type="button" class="btn btn-outline" data-read-pdf>Read PDF</button>
-        <div data-preview hidden></div>
       </div>
-      <div data-step="2" hidden>
-        <div data-client-fields></div>
-        <button type="button" class="btn btn-ghost text-sm" data-back-step>← Back</button>
-      </div>
+      <div data-parse-status hidden></div>
+      <div data-preview hidden></div>
+      <div data-client-fields hidden></div>
     `;
 
     const auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
@@ -361,61 +268,86 @@ if (root) {
         meta: `${Number(row.total_lots).toLocaleString()} lots`,
       }),
     });
-    // Prefetch in background — do not block dialog open
     auctionSelect.load('').catch(() => {});
 
     const drop = shell.querySelector('[data-pdf-drop]');
     const pdfInput = drop.querySelector('input[type="file"]');
     const pdfName = shell.querySelector('[data-pdf-name]');
+    const parseStatus = shell.querySelector('[data-parse-status]');
+    const previewEl = shell.querySelector('[data-preview]');
+    const clientHost = shell.querySelector('[data-client-fields]');
+
+    let previewData = null;
+    let dirty = false;
+    let parsing = false;
+
     drop.addEventListener('click', () => pdfInput.click());
+    drop.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      drop.classList.add('is-dragover');
+    });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-dragover'));
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      drop.classList.remove('is-dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) {
+        const dt = new DataTransfer();
+        dt.items.add(f);
+        pdfInput.files = dt.files;
+        pdfName.hidden = false;
+        pdfName.textContent = f.name;
+        dirty = true;
+        runParse();
+      }
+    });
     pdfInput.addEventListener('change', () => {
       if (pdfInput.files?.[0]) {
         pdfName.hidden = false;
         pdfName.textContent = pdfInput.files[0].name;
+        dirty = true;
+        runParse();
       }
     });
 
-    let previewData = null;
-    let dirty = false;
-
-    shell.querySelector('[data-read-pdf]')?.addEventListener('click', async () => {
+    async function runParse() {
       const auctionId = auctionSelect.getValue();
-      if (!auctionId || !pdfInput.files?.[0]) {
-        toast('Select auction and PDF first', 'warn');
+      if (!auctionId) {
+        toast('Select an auction first', 'warn');
         return;
       }
+      if (!pdfInput.files?.[0] || parsing) return;
+      parsing = true;
+      parseStatus.hidden = false;
+      parseStatus.innerHTML = `<div class="parse-loading"><span class="btn-spinner" aria-hidden="true"></span> Processing PDF…</div>`;
+      previewEl.hidden = true;
+      clientHost.hidden = true;
+      previewData = null;
+
       const fd = new FormData();
       fd.append('auction_id', String(auctionId));
       fd.append('pdf', pdfInput.files[0]);
       try {
         const res = await api('/api/invoices/parse', { method: 'POST', body: fd });
         previewData = res.data;
-        const prev = shell.querySelector('[data-preview]');
-        prev.hidden = false;
-        prev.innerHTML = renderPreview(previewData);
+        parseStatus.hidden = true;
+        previewEl.hidden = false;
+        previewEl.innerHTML = renderPreview(previewData);
         if (previewData.sale_no) {
           const match = await api(`/api/auctions/options?q=${previewData.sale_no}`);
           const hit = (match.data || []).find((a) => String(a.auction_no) === String(previewData.sale_no));
           if (hit) auctionSelect.setValue(hit.id);
         }
-        showStep(2);
-        renderClientFields(shell.querySelector('[data-client-fields]'), previewData);
+        clientHost.hidden = false;
+        renderClientFields(clientHost, previewData);
         dirty = true;
       } catch (err) {
+        parseStatus.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
         toast(err.message, 'error');
+      } finally {
+        parsing = false;
       }
-    });
-
-    function showStep(n) {
-      shell.querySelector('[data-step="1"]').hidden = n !== 1;
-      shell.querySelector('[data-step="2"]').hidden = n !== 2;
-      shell.querySelectorAll('[data-step-ind]').forEach((el, i) => {
-        el.classList.toggle('is-active', i + 1 === n);
-        el.classList.toggle('is-done', i + 1 < n);
-      });
     }
-
-    shell.querySelector('[data-back-step]')?.addEventListener('click', () => showStep(1));
 
     await openDialog({
       title: 'Add invoice',
@@ -424,8 +356,12 @@ if (root) {
       confirmLabel: 'Save invoice',
       dirty: () => dirty,
       onConfirm: async () => {
+        if (parsing) {
+          toast('Still processing PDF…', 'warn');
+          throw new Error('validation');
+        }
         if (!previewData) {
-          toast('Read the PDF first', 'warn');
+          toast('Upload a PDF to process first', 'warn');
           throw new Error('validation');
         }
         const auctionId = auctionSelect.getValue();
@@ -454,14 +390,20 @@ if (root) {
         <td>${escapeHtml(lot.title || '—')}</td>
         <td class="money">${formatMoney(lot.invoice_amount)}</td>
         <td>${escapeHtml(lot.company_name || '—')}</td>
-        <td>${lot.found ? '<span class="badge badge--paid">Found</span>' : '<span class="badge badge--unpaid">Missing</span>'}</td>
+        <td class="money">${formatMoneyInr(lot.company_price)}</td>
+        <td>${lot.found ? '<span class="badge badge--paid">Matched</span>' : '<span class="badge badge--unpaid">Missing</span>'}</td>
       </tr>`
       )
       .join('');
     return `
       <p class="text-sm text-muted">Bidcard ${escapeHtml(data.bidcard_no || '')} · Settlement ${formatMoney(data.settlement_amount)}</p>
       ${warnings}
-      <table class="lot-mini-table preview-lots-table"><thead><tr><th>Lot</th><th>Title</th><th>Amount</th><th>Company</th><th>DB</th></tr></thead><tbody>${lots}</tbody></table>
+      <div class="table-wrap" style="margin-top:8px">
+        <table class="data-table lot-mini-table">
+          <thead><tr><th>Lot</th><th>Title</th><th>Invoice</th><th>Company</th><th>Price</th><th>DB</th></tr></thead>
+          <tbody>${lots}</tbody>
+        </table>
+      </div>
     `;
   }
 

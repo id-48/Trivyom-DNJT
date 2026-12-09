@@ -23,7 +23,7 @@ $nav = [
     <title><?= e($pageTitle) ?> · Trivyom DNJT</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="<?= e(asset('css/tokens.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/base.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/layout.css')) ?>">
@@ -79,7 +79,7 @@ if (is_file($spritePath)) {
             </button>
             <span class="app-topbar__title"><?= e($pageTitle) ?></span>
         </header>
-        <main class="app-content page-enter">
+        <main class="app-content">
             <?= $content ?>
         </main>
     </div>

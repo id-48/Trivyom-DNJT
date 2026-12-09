@@ -50,11 +50,9 @@ export function openDialog(opts) {
       root.classList.remove('is-open');
       document.body.style.overflow = openCount > 1 ? 'hidden' : '';
       openCount = Math.max(0, openCount - 1);
-      window.setTimeout(() => {
-        root.remove();
-        lastFocus?.focus?.();
-        resolve(result);
-      }, 220);
+      root.remove();
+      lastFocus?.focus?.();
+      resolve(result);
     };
 
     const wide = opts.wide ? ' dialog--wide' : '';
@@ -170,7 +168,7 @@ export function createDialogShell(title, { wide = false } = {}) {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     root.classList.remove('is-open');
     document.body.style.overflow = '';
-    setTimeout(() => root.remove(), 220);
+    root.remove();
   };
 
   root.querySelectorAll('[data-dismiss]').forEach((el) => el.addEventListener('click', close));

@@ -85,21 +85,6 @@ h1 {
   border: 0;
 }
 
-.page-enter {
-  animation: pageIn 220ms var(--ease) both;
-}
-
-@keyframes pageIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 .money {
   font-variant-numeric: tabular-nums;
   font-weight: 500;

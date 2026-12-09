@@ -35,7 +35,7 @@ $s = $stats ?? [];
     </div>
     <div class="card stat-card money-card money-card--pending">
         <p class="stat-card__label">Pending to companies</p>
-        <p class="stat-card__value money"><?= e(money_format_usd($s['pending_to_companies'] ?? null)) ?></p>
+        <p class="stat-card__value money"><?= e(money_format_inr($s['pending_to_companies'] ?? null)) ?></p>
     </div>
 </div>
 

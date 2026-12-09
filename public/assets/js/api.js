@@ -79,20 +79,44 @@ export function formatMoney(value) {
   );
 }
 
+/** Company / settlement amounts — INR */
+export function formatMoneyInr(value) {
+  if (value === null || value === undefined || value === '') {
+    return '—';
+  }
+  const n = Number(value);
+  if (Number.isNaN(n)) {
+    return '—';
+  }
+  return (
+    '₹' +
+    n.toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })
+  );
+}
+
 export function formatInt(n) {
   return Number(n || 0).toLocaleString('en-US');
 }
 
+/** Display timestamps in India Standard Time */
 export function formatDate(iso) {
   if (!iso) return '—';
-  const d = new Date(iso);
+  const raw = String(iso).trim();
+  // MySQL DATETIME is stored without TZ; treat as UTC if no offset, then show IST
+  const normalized = /Z|[+-]\d{2}:?\d{2}$/.test(raw) ? raw : raw.replace(' ', 'T') + 'Z';
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: true,
   });
 }
 

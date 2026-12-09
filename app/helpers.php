@@ -68,3 +68,11 @@ function money_format_usd(?string $amount): string
     }
     return '$' . number_format((float) $amount, 2, '.', ',');
 }
+
+function money_format_inr(?string $amount): string
+{
+    if ($amount === null || $amount === '') {
+        return '—';
+    }
+    return '₹' . number_format((float) $amount, 2, '.', ',');
+}

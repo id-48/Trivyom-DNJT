@@ -28,17 +28,15 @@
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), background 160ms var(--ease),
-    border-color 160ms var(--ease);
+  transition: none;
 }
 
 .btn:hover:not(:disabled) {
-  transform: translateY(-1px);
   box-shadow: var(--shadow-1);
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  opacity: 0.9;
 }
 
 .btn:focus-visible {
@@ -418,7 +416,6 @@
   padding: 16px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 220ms var(--ease);
 }
 
 .dialog-root.is-open {
@@ -443,13 +440,9 @@
   box-shadow: var(--shadow-2);
   display: flex;
   flex-direction: column;
-  transform: scale(0.96);
-  opacity: 0;
-  transition: transform 220ms var(--ease), opacity 220ms var(--ease);
 }
 
 .dialog-root.is-open .dialog {
-  transform: scale(1);
   opacity: 1;
 }
 
@@ -505,11 +498,6 @@
     max-width: none;
     max-height: 92vh;
     border-radius: 20px 20px 0 0;
-    transform: translateY(100%);
-  }
-
-  .dialog-root.is-open .dialog {
-    transform: translateY(0);
   }
 
   .dialog__handle {
@@ -540,7 +528,6 @@
   border: 1px solid var(--card-line);
   box-shadow: var(--shadow-2);
   pointer-events: auto;
-  animation: toastIn 280ms var(--ease);
 }
 
 .toast--success {
@@ -562,17 +549,6 @@
 
 .toast__close {
   flex-shrink: 0;
-}
-
-@keyframes toastIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 @media (max-width: 767px) {
@@ -774,7 +750,7 @@
 }
 
 .expand-card__toggle .icon {
-  transition: transform 280ms var(--ease);
+  transition: none;
 }
 
 .expand-card.is-expanded .expand-card__toggle .icon {
@@ -782,13 +758,11 @@
 }
 
 .expand-card__body {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 280ms var(--ease);
+  display: none;
 }
 
 .expand-card.is-expanded .expand-card__body {
-  grid-template-rows: 1fr;
+  display: block;
 }
 
 .expand-card__inner {
@@ -802,9 +776,7 @@
 
 /* Skeleton & empty */
 .skeleton {
-  background: linear-gradient(90deg, var(--bg-2) 25%, var(--chip) 50%, var(--bg-2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.2s infinite;
+  background: var(--chip);
   border-radius: 8px;
   height: 16px;
 }
@@ -815,13 +787,100 @@
   border-radius: var(--radius-input);
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+/* Invoice blocks (flat, no expand) */
+.invoice-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.invoice-block {
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+
+.invoice-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--card-line);
+  background: var(--bg-2);
+}
+
+.invoice-block__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  font-size: 0.875rem;
+}
+
+.invoice-block__meta strong {
+  font-weight: 600;
+}
+
+.invoice-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.invoice-block .table-wrap {
+  margin: 0;
+}
+
+.invoice-block .data-table th,
+.invoice-block .data-table td {
+  padding: 10px 12px;
+}
+
+.invoice-block__product {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.invoice-block__product .lot-desc {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  max-width: 28rem;
+}
+
+.invoice-block__notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.invoice-block__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--card-line);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.invoice-block__footer .money {
+  color: var(--ink);
+}
+
+.parse-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+  color: var(--ink-2);
+  font-size: 0.875rem;
 }
 
 .empty-state {

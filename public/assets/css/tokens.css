@@ -21,21 +21,15 @@
   --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.05), 0 8px 30px rgba(60, 45, 20, 0.08);
   --shadow-2: 0 20px 60px rgba(60, 45, 20, 0.18);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --font: 'Outfit', system-ui, sans-serif;
+  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --drawer-w: 264px;
   --drawer-rail: 72px;
   --tap: 44px;
-  --page-pad: 32px;
-}
-
-@media (max-width: 1023px) {
-  :root {
-    --page-pad: 24px;
-  }
+  --page-pad: 16px;
 }
 
 @media (max-width: 767px) {
   :root {
-    --page-pad: 16px;
+    --page-pad: 12px;
   }
 }

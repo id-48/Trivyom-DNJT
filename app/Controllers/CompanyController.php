@@ -31,9 +31,8 @@ final class CompanyController
         $where = '';
         $params = [];
         if ($q !== '') {
-            $where = 'WHERE c.name LIKE ? OR c.phone LIKE ? OR c.email LIKE ?';
-            $like = '%' . $q . '%';
-            $params = [$like, $like, $like];
+            $where = 'WHERE c.name LIKE ?';
+            $params = ['%' . $q . '%'];
         }
 
         $pdo = Db::pdo();
@@ -105,14 +104,8 @@ final class CompanyController
             return;
         }
         try {
-            $stmt = Db::pdo()->prepare('UPDATE companies SET name = ?, phone = ?, email = ?, address = ? WHERE id = ?');
-            $stmt->execute([
-                $name,
-                $this->nullIfEmpty($request->input('phone')),
-                $this->nullIfEmpty($request->input('email')),
-                $this->nullIfEmpty($request->input('address')),
-                $id,
-            ]);
+            $stmt = Db::pdo()->prepare('UPDATE companies SET name = ? WHERE id = ?');
+            $stmt->execute([$name, $id]);
             Response::json(true, ['id' => $id]);
         } catch (\PDOException $e) {
             Response::json(false, null, 'Company name already exists', null, 422);
