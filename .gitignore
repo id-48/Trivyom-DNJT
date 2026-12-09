@@ -1,0 +1,34 @@
+# secrets / env
+.env
+.env.*
+!.env.example
+
+# dependencies
+/vendor/
+/node_modules/
+/composer.phar
+
+# uploaded data (contains client PII)
+/storage/Data/*
+/storage/Invoices/*
+/storage/logs/*
+!/storage/Data/.gitkeep
+!/storage/Invoices/.gitkeep
+!/storage/logs/.gitkeep
+
+# real samples
+/tests/fixtures/real/
+*.xlsx
+*.pdf
+!/tests/fixtures/redacted/*
+
+# OS / IDE / tooling
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.cursor/
+.phpunit.cache/
+*.log
+.phpunit.result.cache
+composer.phar

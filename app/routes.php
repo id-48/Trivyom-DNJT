@@ -1,0 +1,56 @@
+<?php
+declare(strict_types=1);
+
+use App\Controllers\AuctionController;
+use App\Controllers\AuthController;
+use App\Controllers\CompanyController;
+use App\Controllers\DashboardController;
+use App\Controllers\InvoiceController;
+use App\Controllers\KitController;
+use App\Controllers\ProfileController;
+use App\Controllers\SettlementController;
+use App\Core\Router;
+
+$router = new Router();
+
+$router->get('/login', [AuthController::class, 'showLogin'], false);
+$router->post('/login', [AuthController::class, 'login'], false);
+$router->post('/logout', [AuthController::class, 'logout']);
+
+$router->get('/', [DashboardController::class, 'index']);
+$router->get('/profile/password', [ProfileController::class, 'showPassword']);
+$router->post('/profile/password', [ProfileController::class, 'updatePassword']);
+
+$router->get('/_kit', [KitController::class, 'index']);
+
+$router->get('/auctions', [AuctionController::class, 'index']);
+$router->get('/api/auctions', [AuctionController::class, 'list']);
+$router->post('/api/auctions', [AuctionController::class, 'store']);
+$router->delete('/api/auctions/{id}', [AuctionController::class, 'destroy']);
+$router->get('/api/auctions/options', [AuctionController::class, 'options']);
+$router->get('/auctions/{id}/file', [AuctionController::class, 'downloadFile']);
+
+$router->get('/companies', [CompanyController::class, 'index']);
+$router->get('/api/companies', [CompanyController::class, 'list']);
+$router->get('/api/companies/options', [CompanyController::class, 'options']);
+$router->post('/api/companies', [CompanyController::class, 'store']);
+$router->put('/api/companies/{id}', [CompanyController::class, 'update']);
+$router->delete('/api/companies/{id}', [CompanyController::class, 'destroy']);
+
+$router->get('/invoices', [InvoiceController::class, 'index']);
+$router->get('/api/invoices', [InvoiceController::class, 'list']);
+$router->post('/api/invoices/parse', [InvoiceController::class, 'parse']);
+$router->post('/api/invoices', [InvoiceController::class, 'store']);
+$router->patch('/api/invoices/{id}/status', [InvoiceController::class, 'updateStatus']);
+$router->delete('/api/invoices/{id}', [InvoiceController::class, 'destroy']);
+$router->get('/api/invoices/{id}/items', [InvoiceController::class, 'items']);
+$router->patch('/api/invoice-items/{id}', [InvoiceController::class, 'updateItem']);
+$router->get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
+
+$router->get('/settlements', [SettlementController::class, 'index']);
+$router->get('/api/settlements/companies', [SettlementController::class, 'companies']);
+$router->get('/api/settlements/companies/{id}/bills', [SettlementController::class, 'bills']);
+$router->get('/api/settlements/companies/{id}/items', [SettlementController::class, 'items']);
+$router->post('/api/settlements', [SettlementController::class, 'store']);
+
+return $router;

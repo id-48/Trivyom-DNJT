@@ -1,0 +1,41 @@
+:root {
+  --bg: #efe8db;
+  --bg-2: #f6f1e8;
+  --card: #fdfcf5;
+  --card-line: #e8dfcf;
+  --ink: #17140f;
+  --ink-2: #6f675c;
+  --ink-3: #a39a8b;
+  --chip: #f1eadf;
+  --chip-line: #e4dac9;
+  --accent: #b08d57;
+  --danger: #a63a36;
+  --danger-bg: #f6e3e1;
+  --success: #2f6b4f;
+  --success-bg: #e3f0e8;
+  --warn: #9a6a1a;
+  --warn-bg: #f7ecd5;
+  --radius-card: 20px;
+  --radius-input: 14px;
+  --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.05), 0 8px 30px rgba(60, 45, 20, 0.08);
+  --shadow-2: 0 20px 60px rgba(60, 45, 20, 0.18);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font: 'Outfit', system-ui, sans-serif;
+  --drawer-w: 264px;
+  --drawer-rail: 72px;
+  --tap: 44px;
+  --page-pad: 32px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --page-pad: 24px;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --page-pad: 16px;
+  }
+}

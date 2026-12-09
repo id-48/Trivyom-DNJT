@@ -1,0 +1,18 @@
+# Hostinger: use PHP 8.3 for this app
+<IfModule mime_module>
+  AddHandler application/x-httpd-php83 .php
+</IfModule>
+
+Options +FollowSymLinks -Indexes
+DirectoryIndex index.php
+
+RewriteEngine On
+RewriteBase /dnjt/
+
+# Serve existing files/dirs as-is
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Front controller
+RewriteRule ^ index.php [L]
