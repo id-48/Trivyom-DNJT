@@ -104,8 +104,10 @@
   cursor: pointer;
 }
 
-.settlement-row:hover td {
-  background: rgba(246, 241, 232, 0.8);
+@media (hover: hover) and (pointer: fine) {
+  .settlement-row:hover td {
+    background: rgba(246, 241, 232, 0.8);
+  }
 }
 
 .kit-section {

@@ -37,6 +37,19 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+html.is-scroll-locked,
+body.is-scroll-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+body.is-scroll-locked {
+  position: fixed;
+  left: 0;
+  right: 0;
+  width: 100%;
+}
+
 img,
 svg {
   display: block;
@@ -49,8 +62,10 @@ a {
   text-underline-offset: 2px;
 }
 
-a:hover {
-  color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  a:hover {
+    color: var(--accent);
+  }
 }
 
 button,

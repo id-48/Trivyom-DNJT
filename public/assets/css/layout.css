@@ -73,10 +73,6 @@
   flex-shrink: 0;
 }
 
-.nav-item:hover {
-  color: var(--ink);
-  background: var(--bg-2);
-}
 
 .nav-item.is-active {
   background: var(--accent-soft);

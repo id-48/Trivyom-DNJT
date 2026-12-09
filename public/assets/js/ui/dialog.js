@@ -1,9 +1,11 @@
+import { lockBodyScroll, unlockBodyScroll } from './scrollLock.js';
+
 let openCount = 0;
 let lastFocus = null;
 
 function focusables(root) {
   return [...root.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])')].filter(
-    (el) => el.offsetParent !== null || el.getAttribute('tabindex') === '0'
+    (el) => !el.hasAttribute('disabled') && el.getAttribute('aria-hidden') !== 'true'
   );
 }
 
@@ -19,6 +21,21 @@ function trapKey(e, dialogEl) {
   } else if (!e.shiftKey && document.activeElement === last) {
     e.preventDefault();
     first.focus();
+  }
+}
+
+function restoreFocus(el) {
+  if (el && typeof el.focus === 'function' && document.contains(el)) {
+    try {
+      el.focus({ preventScroll: true });
+      return;
+    } catch {
+      /* ignore */
+    }
+  }
+  const active = document.activeElement;
+  if (active && active !== document.body && typeof active.blur === 'function') {
+    active.blur();
   }
 }
 
@@ -48,10 +65,12 @@ export function openDialog(opts) {
         if (!window.confirm('Discard unsaved changes?')) return;
       }
       root.classList.remove('is-open');
-      document.body.style.overflow = openCount > 1 ? 'hidden' : '';
+      window.removeEventListener('keydown', onKey);
+      root.removeEventListener('touchmove', onTouchMove);
       openCount = Math.max(0, openCount - 1);
+      unlockBodyScroll();
       root.remove();
-      lastFocus?.focus?.();
+      restoreFocus(lastFocus);
       resolve(result);
     };
 
@@ -61,7 +80,7 @@ export function openDialog(opts) {
       <div class="dialog${wide}">
         <div class="dialog__handle" aria-hidden="true"></div>
         <header class="dialog__header">
-          <h2 class="dialog__title"></h2>
+          <h2 class="dialog__title" tabindex="-1"></h2>
           <button type="button" class="btn btn-icon btn-ghost" data-dismiss aria-label="Close">
             <svg class="icon"><use href="#icon-x"></use></svg>
           </button>
@@ -90,11 +109,21 @@ export function openDialog(opts) {
     lastFocus = document.activeElement;
     document.body.appendChild(root);
     openCount += 1;
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
     root.classList.add('is-open');
 
     const dialogEl = root.querySelector('.dialog');
     dialogEl.addEventListener('keydown', (e) => trapKey(e, dialogEl));
+
+    // Allow scroll only inside dialog body; block background scroll chaining
+    const onTouchMove = (e) => {
+      const scrollBody = root.querySelector('.dialog__body');
+      if (scrollBody && (e.target === scrollBody || scrollBody.contains(/** @type {Node} */ (e.target)))) {
+        return;
+      }
+      e.preventDefault();
+    };
+    root.addEventListener('touchmove', onTouchMove, { passive: false });
 
     root.querySelectorAll('[data-dismiss]').forEach((el) => {
       el.addEventListener('click', () => close('cancel'));
@@ -120,10 +149,10 @@ export function openDialog(opts) {
       if (e.key === 'Escape') close('cancel');
     };
     window.addEventListener('keydown', onKey);
-    root.addEventListener('remove', () => window.removeEventListener('keydown', onKey), { once: true });
 
-    const ff = focusables(dialogEl);
-    (ff[0] || confirmBtn).focus();
+    // Focus title (not an input) so mobile keyboard does not open automatically
+    const titleEl = root.querySelector('.dialog__title');
+    titleEl?.focus?.({ preventScroll: true });
   });
 }
 
@@ -149,7 +178,7 @@ export function createDialogShell(title, { wide = false } = {}) {
     <div class="dialog${wideCls}">
       <div class="dialog__handle"></div>
       <header class="dialog__header">
-        <h2 class="dialog__title"></h2>
+        <h2 class="dialog__title" tabindex="-1"></h2>
         <button type="button" class="btn btn-icon btn-ghost" data-dismiss aria-label="Close">
           <svg class="icon"><use href="#icon-x"></use></svg>
         </button>
@@ -166,22 +195,23 @@ export function createDialogShell(title, { wide = false } = {}) {
   const close = () => {
     if (dirty && !window.confirm('Discard unsaved changes?')) return;
     root.classList.remove('is-open');
-    document.body.style.overflow = '';
+    unlockBodyScroll();
     root.remove();
   };
 
   root.querySelectorAll('[data-dismiss]').forEach((el) => el.addEventListener('click', close));
-  window.addEventListener(
-    'keydown',
+  root.querySelector('.dialog-backdrop')?.addEventListener(
+    'touchmove',
     (e) => {
-      if (e.key === 'Escape' && document.body.contains(root)) close();
+      e.preventDefault();
     },
-    { signal: undefined }
+    { passive: false }
   );
 
   document.body.appendChild(root);
-  document.body.style.overflow = 'hidden';
+  lockBodyScroll();
   root.classList.add('is-open');
+  root.querySelector('.dialog__title')?.focus?.({ preventScroll: true });
 
   return {
     el: root,

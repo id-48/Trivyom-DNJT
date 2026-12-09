@@ -39,7 +39,7 @@ export function renderPagination(mount, state) {
     <nav class="pager" aria-label="Pagination">
       <div class="pager__status">
         <span class="pager__label">Page</span>
-        <input class="pager__input" type="text" inputmode="numeric" pattern="[0-9]*" value="${current}" aria-label="Page number" data-page-input />
+        <input class="pager__input" type="text" inputmode="numeric" pattern="[0-9]*" value="${current}" aria-label="Page number" data-page-input readonly />
         <span class="pager__label pager__of">of ${totalPages.toLocaleString()}</span>
       </div>
       <div class="pager__navs">
@@ -80,6 +80,10 @@ export function renderPagination(mount, state) {
   });
 
   const input = mount.querySelector('[data-page-input]');
+  // Keep readonly until user explicitly taps — stops mobile keyboard/autofocus jumps
+  input?.addEventListener('pointerdown', () => {
+    input.removeAttribute('readonly');
+  });
   input?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -89,6 +93,7 @@ export function renderPagination(mount, state) {
   });
   input?.addEventListener('change', () => goTo(input.value));
   input?.addEventListener('blur', () => {
+    input.setAttribute('readonly', 'readonly');
     if (String(input.value) !== String(current)) goTo(input.value);
     else input.value = String(current);
   });

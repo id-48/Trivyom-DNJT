@@ -1,4 +1,5 @@
 import { api, escapeHtml } from '../core.js';
+import { lockBodyScroll, unlockBodyScroll } from './scrollLock.js';
 
 const MOBILE = () => window.matchMedia('(max-width: 767px)').matches;
 
@@ -107,13 +108,22 @@ export function createSearchSelect(mount, config) {
     }
   }
 
+  let sheetLocked = false;
+
   function open() {
     root.classList.add('is-open');
-    if (MOBILE()) root.classList.add('is-sheet');
+    if (MOBILE()) {
+      root.classList.add('is-sheet');
+      if (!sheetLocked) {
+        lockBodyScroll();
+        sheetLocked = true;
+      }
+    }
     trigger.setAttribute('aria-expanded', 'true');
     highlight = -1;
     load(searchInput.value);
-    searchInput.focus();
+    // Avoid auto keyboard jump on sheet open; user taps search when needed
+    if (!MOBILE()) searchInput.focus();
   }
 
   function close() {
@@ -121,6 +131,10 @@ export function createSearchSelect(mount, config) {
     trigger.setAttribute('aria-expanded', 'false');
     searchInput.value = '';
     highlight = -1;
+    if (sheetLocked) {
+      unlockBodyScroll();
+      sheetLocked = false;
+    }
   }
 
   trigger.addEventListener('click', () => {
