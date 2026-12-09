@@ -1,6 +1,6 @@
 import { api, escapeHtml, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
-import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
+import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
 import { openDialog } from '../ui/dialog.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 

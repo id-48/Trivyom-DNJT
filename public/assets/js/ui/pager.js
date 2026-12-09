@@ -1,4 +1,5 @@
 /**
+ * Shared pager: « <  Page [n] of N  > »
  * @param {HTMLElement} mount
  * @param {{
  *   page: number,
@@ -20,43 +21,36 @@ export function renderPagination(mount, state) {
   const atStart = current <= 1;
   const atEnd = current >= totalPages;
 
-  const chevron = (dir) => {
-    if (dir === 'left') {
-      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const icon = (kind) => {
+    const common = 'class="pager__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    if (kind === 'first') {
+      return `<svg ${common}><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>`;
     }
-    if (dir === 'right') {
-      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    if (kind === 'prev') {
+      return `<svg ${common}><polyline points="15 18 9 12 15 6"/></svg>`;
     }
-    if (dir === 'first') {
-      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6 5 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 6 13 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    if (kind === 'next') {
+      return `<svg ${common}><polyline points="9 18 15 12 9 6"/></svg>`;
     }
-    return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m13 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    return `<svg ${common}><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>`;
   };
 
   mount.innerHTML = `
-    <div class="pagination" role="navigation" aria-label="Pagination">
-      <div class="pagination__group">
-        <button type="button" class="pagination__btn" data-first aria-label="First page" ${atStart ? 'disabled' : ''}>${chevron('first')}</button>
-        <button type="button" class="pagination__btn" data-prev aria-label="Previous page" ${atStart ? 'disabled' : ''}>${chevron('left')}</button>
+    <nav class="pager" aria-label="Pagination">
+      <div class="pager__group">
+        <button type="button" class="pager__btn" data-first aria-label="First page" ${atStart ? 'disabled' : ''}>${icon('first')}</button>
+        <button type="button" class="pager__btn" data-prev aria-label="Previous page" ${atStart ? 'disabled' : ''}>${icon('prev')}</button>
       </div>
-      <div class="pagination__status">
-        <span>Page</span>
-        <input
-          class="pagination__page-input"
-          type="text"
-          inputmode="numeric"
-          pattern="[0-9]*"
-          value="${current}"
-          aria-label="Page number"
-          data-page-input
-        />
-        <span>of ${totalPages.toLocaleString()}</span>
+      <div class="pager__status">
+        <span class="pager__label">Page</span>
+        <input class="pager__input" type="text" inputmode="numeric" pattern="[0-9]*" value="${current}" aria-label="Page number" data-page-input />
+        <span class="pager__label">of ${totalPages.toLocaleString()}</span>
       </div>
-      <div class="pagination__group">
-        <button type="button" class="pagination__btn" data-next aria-label="Next page" ${atEnd ? 'disabled' : ''}>${chevron('right')}</button>
-        <button type="button" class="pagination__btn" data-last aria-label="Last page" ${atEnd ? 'disabled' : ''}>${chevron('last')}</button>
+      <div class="pager__group">
+        <button type="button" class="pager__btn" data-next aria-label="Next page" ${atEnd ? 'disabled' : ''}>${icon('next')}</button>
+        <button type="button" class="pager__btn" data-last aria-label="Last page" ${atEnd ? 'disabled' : ''}>${icon('last')}</button>
       </div>
-    </div>
+    </nav>
   `;
 
   const goTo = (raw) => {

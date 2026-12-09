@@ -247,6 +247,17 @@
   transition: border-color 160ms var(--ease), box-shadow 160ms var(--ease);
 }
 
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  background-size: 14px 14px;
+}
+
 .textarea {
   min-height: 100px;
   padding: 12px 14px;
@@ -586,80 +597,82 @@
   }
 }
 
-/* Pagination — « < Page N of M > » */
-.pagination {
+/* Pager — « < Page [n] of N > » (table/card footer) */
+.pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 14px 18px;
+  gap: 16px 20px;
   padding: 16px 12px 12px;
   border-top: none;
-  font-size: 0.875rem;
-  color: var(--ink-2);
 }
 
-.pagination__group {
+.pager__group {
   display: inline-flex;
   align-items: stretch;
-  border: 1px solid var(--card-line);
-  border-radius: 10px;
+  border: 1px solid #d0d7e2;
+  border-radius: 8px;
   overflow: hidden;
   background: #fff;
 }
 
-.pagination__btn {
+.pager__btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   padding: 0;
+  margin: 0;
   border: none;
-  border-right: 1px solid var(--card-line);
+  border-right: 1px solid #d0d7e2;
   background: #fff;
-  color: var(--ink);
+  color: #1e3a5f;
   cursor: pointer;
 }
 
-.pagination__btn:last-child {
+.pager__btn:last-child {
   border-right: none;
 }
 
-.pagination__btn:hover:not(:disabled) {
-  background: var(--bg-2);
+.pager__btn:hover:not(:disabled) {
+  background: #f5f7fa;
 }
 
-.pagination__btn:disabled {
-  color: var(--ink-3);
-  opacity: 0.55;
+.pager__btn:disabled {
+  color: #9aa6b5;
   cursor: not-allowed;
 }
 
-.pagination__icon {
+.pager__icon {
   width: 16px;
   height: 16px;
   display: block;
 }
 
-.pagination__status {
+.pager__status {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: var(--ink-2);
-  font-size: 0.875rem;
   white-space: nowrap;
 }
 
-.pagination__page-input {
-  width: 2.75rem;
-  height: 36px;
-  padding: 0 6px;
-  border: 1px solid var(--card-line);
+.pager__label {
+  color: #6b7a8d;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pager__input {
+  width: 2.6rem;
+  height: 38px;
+  padding: 0 4px;
+  border: 1px solid #d0d7e2;
   border-radius: 8px;
   background: #fff;
-  color: var(--ink);
+  color: #1e3a5f;
   font-size: 0.9375rem;
   font-weight: 700;
   text-align: center;
@@ -667,20 +680,26 @@
   box-sizing: border-box;
 }
 
+.pager__input:focus {
+  outline: none;
+  border-color: #1e3a5f;
+  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.12);
+}
+
 @media (max-width: 640px) {
-  .pagination {
-    gap: 10px 12px;
+  .pager {
+    gap: 12px;
     padding: 14px 8px 10px;
   }
 
-  .pagination__status {
+  .pager__status {
     order: -1;
     width: 100%;
   }
 
-  .pagination__btn {
-    width: 40px;
-    height: 40px;
+  .pager__btn {
+    width: 42px;
+    height: 42px;
   }
 }
 
@@ -724,6 +743,11 @@
 [data-invoice-list] + [data-pagination],
 [data-settlement-list] + [data-pagination] {
   border-top: none;
+}
+
+/* Legacy class leftover — hide if stale JS ever renders it */
+.pagination:not(.pager) {
+  /* no-op: pager uses .pager */
 }
 
 .data-table__actions {

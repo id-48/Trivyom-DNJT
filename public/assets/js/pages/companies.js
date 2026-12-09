@@ -1,7 +1,7 @@
 import { api, escapeHtml, formatInt } from '../core.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { toast } from '../ui/toast.js';
-import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
+import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="companies"]');

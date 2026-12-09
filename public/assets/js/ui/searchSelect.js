@@ -172,14 +172,26 @@ export function createSearchSelect(mount, config) {
     getValue: () => (selected ? selected.id : null),
     getOption: () => selected,
     setValue: async (id) => {
+      if (id == null || id === '') {
+        setSelected(null);
+        return;
+      }
+      const local = localOptions.find((o) => String(o.id) === String(id));
+      if (local) {
+        setSelected(local);
+        return;
+      }
       await load('');
-      const opt =
-        localOptions.find((o) => String(o.id) === String(id)) ||
-        [...list.querySelectorAll('.search-select__option')].find((el) => el.dataset.id === String(id));
-      if (opt instanceof HTMLElement) {
-        setSelected({ id: opt.dataset.id, label: opt.textContent.trim() });
-      } else if (opt) {
-        setSelected(opt);
+      const el = [...list.querySelectorAll('.search-select__option')].find(
+        (node) => node.dataset.id === String(id)
+      );
+      if (el) {
+        const labelNode = el.childNodes[0];
+        const label =
+          labelNode && labelNode.nodeType === Node.TEXT_NODE
+            ? labelNode.textContent.trim()
+            : el.textContent.trim();
+        setSelected({ id: el.dataset.id, label });
       }
     },
     setOptions: (opts) => {

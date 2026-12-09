@@ -1,12 +1,12 @@
 import { api, baseUrl, escapeHtml, formatMoney } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
-import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
+import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
 import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
-/* cache-bust: core.js migration 2026-12-09 */
+/* cache-bust: pager + lot edit 2026-12-09 */
 const root = document.querySelector('[data-page="invoices"]');
 if (root) {
   const listEl = root.querySelector('[data-invoice-list]');
@@ -140,9 +140,9 @@ if (root) {
         <span class="chip chip--company">${escapeHtml(item.company_name || '—')}</span>
         ${cert}
         ${notes}
-        <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
+        <input class="input input--amount" type="text" inputmode="decimal" autocomplete="off"
           data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
-          ${paid ? 'disabled' : ''} placeholder="Enter amount" data-no-expand aria-label="Amount" />
+          placeholder="0.00" data-no-expand aria-label="Amount" />
       </div>
       <div class="variant-lot__end" data-no-expand>
         ${statusBadge(paid ? 'paid' : 'unpaid')}
@@ -230,25 +230,42 @@ if (root) {
     const form = document.createElement('form');
     form.innerHTML = `
       <p class="text-sm text-muted" style="margin-bottom:12px">
-        <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '—')}<br/>
-        Company: ${escapeHtml(item.company_name || '—')} · IGI ${escapeHtml(item.certificate_number || '—')}
+        <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '—')}
+        ${item.certificate_number ? ` · ${escapeHtml(item.certificate_number)}` : ''}
       </p>
-      <div class="field"><label class="field__label">Amount (INR)</label>
-        <input class="input" name="company_price" inputmode="decimal" value="${escapeHtml(item.company_price ?? '')}" /></div>
+      <div class="field">
+        <label class="field__label">Company</label>
+        <div data-company-select></div>
+      </div>
       <div class="field"><label class="field__label">Notes</label>
         <textarea class="textarea" name="notes" placeholder="Shown as chip under product">${escapeHtml(item.notes || '')}</textarea></div>
     `;
+
+    const companySelect = createSearchSelect(form.querySelector('[data-company-select]'), {
+      placeholder: 'Select company…',
+      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
+      mapRow: (row) => ({ id: row.id, label: row.name }),
+    });
+
+    if (item.company_id && item.company_name) {
+      companySelect.setOptions([{ id: item.company_id, label: item.company_name }]);
+      companySelect.setValue(item.company_id);
+    }
+    companySelect.load('').catch(() => {});
 
     await openDialog({
       title: `Edit lot ${item.lot_no}`,
       body: form,
       onConfirm: async () => {
         const fd = new FormData(form);
-        let price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
         const notes = String(fd.get('notes') || '').trim();
+        const companyId = companySelect.getValue();
         await api(`/api/invoice-items/${itemId}`, {
           method: 'PATCH',
-          json: { company_price: price === '' ? null : price, notes: notes || null },
+          json: {
+            company_id: companyId || null,
+            notes: notes || null,
+          },
         });
         toast('Lot updated', 'success');
         load();
