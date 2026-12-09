@@ -1,8 +1,8 @@
-import { api, escapeHtml, formatDate, formatInt } from '../api.js';
+import { api, escapeHtml, formatDate, formatInt, baseUrl } from '../api.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
-import { baseUrl } from '../api.js';
+import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="auctions"]');
 if (root) {
@@ -30,7 +30,11 @@ if (root) {
       if (countEl) countEl.textContent = `${formatInt(meta.total || 0)} auctions`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><p class="empty-state__title">No auctions</p><p>Import an auction workbook to get started.</p></div></td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+          icon: 'gavel',
+          title: 'No auctions',
+          text: 'Import an auction workbook to get started.',
+        })}</td></tr>`;
       } else {
         const offset = ((meta.page || 1) - 1) * (meta.per_page || 10);
         tableBody.innerHTML = rows
@@ -68,7 +72,12 @@ if (root) {
     }
   }
 
-  addBtn?.addEventListener('click', () => openAddDialog());
+  addBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openAddDialog().catch((err) => {
+      if (err?.message && err.message !== 'validation') toast(err.message, 'error');
+    });
+  });
 
   async function openAddDialog() {
     const wrap = document.createElement('div');

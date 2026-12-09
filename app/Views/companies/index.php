@@ -34,7 +34,7 @@ declare(strict_types=1);
                 <tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>
             </tbody>
         </table>
-        </table>
+    </div>
     <div data-pagination></div>
 </section>
 <script type="module" src="<?= e(asset('js/pages/companies.js')) ?>"></script>

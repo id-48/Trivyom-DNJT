@@ -4,6 +4,7 @@ import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
 import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
+import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="invoices"]');
 if (root) {
@@ -40,9 +41,15 @@ if (root) {
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} invoices`;
 
       if (!rows.length) {
-        listEl.innerHTML =
-          '<div class="empty-state"><svg class="icon"><use href="#icon-file-text"></use></svg><p class="empty-state__title">No invoices</p><p>Upload a PDF to create one.</p></div>';
+        listEl.className = '';
+        listEl.innerHTML = `<div class="card">${emptyStateHtml({
+          icon: 'file-text',
+          title: 'No invoices',
+          text: 'Upload a PDF to create one.',
+        })}</div>`;
+        paginationEl.innerHTML = '';
       } else {
+        listEl.className = 'expand-list';
         listEl.innerHTML = rows.map((inv) => renderInvoiceCard(inv)).join('');
         bindExpandRows(listEl);
         listEl.querySelectorAll('.expand-card').forEach((card) => {
@@ -51,18 +58,17 @@ if (root) {
             loadInvoiceItems(id, card);
           });
         });
+        renderPagination(paginationEl, {
+          page: meta.page || state.page,
+          perPage: meta.per_page || state.per_page,
+          total: meta.total || 0,
+          pages: meta.pages || 1,
+          onChange: (next) => {
+            state = { ...state, ...next };
+            load();
+          },
+        });
       }
-
-      renderPagination(paginationEl, {
-        page: meta.page || state.page,
-        perPage: meta.per_page || state.per_page,
-        total: meta.total || 0,
-        pages: meta.pages || 1,
-        onChange: (next) => {
-          state = { ...state, ...next };
-          load();
-        },
-      });
     } catch (err) {
       toast(err.message, 'error');
     }
@@ -312,7 +318,12 @@ if (root) {
     });
   }
 
-  addBtn?.addEventListener('click', () => openAddInvoiceDialog());
+  addBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openAddInvoiceDialog().catch((err) => {
+      if (err?.message && err.message !== 'validation') toast(err.message, 'error');
+    });
+  });
 
   async function openAddInvoiceDialog() {
     const shell = document.createElement('div');
@@ -341,7 +352,7 @@ if (root) {
       </div>
     `;
 
-    let auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
+    const auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
       placeholder: 'Select auction…',
       fetchUrl: (q) => `/api/auctions/options?q=${encodeURIComponent(q)}`,
       mapRow: (row) => ({
@@ -350,7 +361,8 @@ if (root) {
         meta: `${Number(row.total_lots).toLocaleString()} lots`,
       }),
     });
-    await auctionSelect.load('');
+    // Prefetch in background — do not block dialog open
+    auctionSelect.load('').catch(() => {});
 
     const drop = shell.querySelector('[data-pdf-drop]');
     const pdfInput = drop.querySelector('input[type="file"]');

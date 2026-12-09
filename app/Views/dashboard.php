@@ -45,7 +45,9 @@ $s = $stats ?? [];
     </header>
     <?php if (empty($recent)): ?>
         <div class="empty-state">
-            <p class="empty-state__title">No invoices yet</p>
+            <svg class="icon" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+            <p class="empty-state__title">No invoices</p>
+            <p>Upload a PDF to create one.</p>
         </div>
     <?php else: ?>
         <ul class="recent-list">

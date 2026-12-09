@@ -23,9 +23,7 @@ declare(strict_types=1);
             <button type="button" class="chip-filter__btn" data-status-filter="unpaid">Unpaid</button>
         </div>
     </div>
-    <div class="expand-list" data-invoice-list></div>
-    <div class="card card--flush" style="margin-top:16px">
-        <div data-pagination></div>
-    </div>
+    <div data-invoice-list></div>
+    <div data-pagination></div>
 </section>
 <script type="module" src="<?= e(asset('js/pages/invoices.js')) ?>"></script>

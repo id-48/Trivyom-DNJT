@@ -239,9 +239,13 @@
 
 .input-wrap {
   position: relative;
+  display: block;
+  width: 100%;
 }
 
 .input-wrap .input {
+  display: block;
+  width: 100%;
   padding-right: 48px;
 }
 
@@ -250,6 +254,9 @@
   right: 4px;
   top: 50%;
   transform: translateY(-50%);
+  z-index: 2;
+  margin: 0;
+  pointer-events: auto;
 }
 
 .input.is-invalid,
@@ -819,11 +826,12 @@
 
 .empty-state {
   text-align: center;
-  padding: 48px 24px;
+  padding: 56px 24px;
   color: var(--ink-2);
 }
 
 .empty-state .icon {
+  display: block;
   width: 48px;
   height: 48px;
   margin: 0 auto 16px;
@@ -833,7 +841,17 @@
 .empty-state__title {
   font-weight: 600;
   color: var(--ink);
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+}
+
+.empty-state p:last-child {
+  margin: 0;
+}
+
+.card .empty-state,
+.table-wrap .empty-state,
+.expand-list .empty-state {
+  padding: 56px 24px;
 }
 
 /* Filter chips row */

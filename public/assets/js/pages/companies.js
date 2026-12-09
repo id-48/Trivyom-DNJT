@@ -2,6 +2,7 @@ import { api, escapeHtml, formatInt } from '../api.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
+import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="companies"]');
 if (root) {
@@ -29,7 +30,11 @@ if (root) {
       if (countEl) countEl.textContent = `${formatInt(meta.total || 0)} companies`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><p class="empty-state__title">No companies yet</p><p>Add your first supplier company.</p></div></td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+          icon: 'building',
+          title: 'No companies',
+          text: 'Add your first supplier company.',
+        })}</td></tr>`;
       } else {
         const offset = ((meta.page || 1) - 1) * (meta.per_page || 10);
         tableBody.innerHTML = rows
@@ -125,7 +130,12 @@ if (root) {
     });
   }
 
-  addBtn?.addEventListener('click', () => openCompanyDialog());
+  addBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    openCompanyDialog().catch((err) => {
+      if (err?.message && err.message !== 'validation') toast(err.message, 'error');
+    });
+  });
 
   tableBody.addEventListener('click', async (e) => {
     const edit = e.target.closest('[data-edit]');

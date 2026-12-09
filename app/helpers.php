@@ -47,7 +47,13 @@ function url(string $path = ''): string
 
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $rel = 'assets/' . ltrim($path, '/');
+    $url = url($rel);
+    $file = base_path('public/' . $rel);
+    if (is_file($file)) {
+        $url .= '?v=' . filemtime($file);
+    }
+    return $url;
 }
 
 function csrf_token(): string

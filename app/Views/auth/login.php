@@ -26,7 +26,7 @@ $email = $email ?? '';
                     <div class="input-wrap">
                         <input class="input" id="password" name="password" type="password" autocomplete="current-password" required>
                         <button type="button" class="btn btn-icon btn-ghost input-wrap__btn" data-toggle-password aria-label="Show password">
-                            <svg class="icon" aria-hidden="true"><use href="<?= e(asset('icons/sprite.svg')) ?>#icon-eye"></use></svg>
+                            <svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg>
                         </button>
                     </div>
                 </div>
@@ -41,8 +41,7 @@ document.querySelector('[data-toggle-password]')?.addEventListener('click', func
   const use = this.querySelector('use');
   const show = input.type === 'password';
   input.type = show ? 'text' : 'password';
-  const sprite = '<?= e(asset('icons/sprite.svg')) ?>';
-  use.setAttribute('href', sprite + (show ? '#icon-eye-off' : '#icon-eye'));
+  use.setAttribute('href', show ? '#icon-eye-off' : '#icon-eye');
   this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 </script>

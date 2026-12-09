@@ -3,6 +3,7 @@ import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { openDialog } from '../ui/dialog.js';
+import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="settlements"]');
 if (root) {
@@ -28,7 +29,11 @@ if (root) {
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} companies`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><p class="empty-state__title">No companies</p></div></td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="5">${emptyStateHtml({
+          icon: 'wallet',
+          title: 'No companies',
+          text: 'Add companies and auction lots to settle payments.',
+        })}</td></tr>`;
       } else {
         tableBody.innerHTML = rows
           .map(
