@@ -11,7 +11,6 @@ if (root) {
   const paginationEl = root.querySelector('[data-pagination]');
 
   let state = readPaginationFromUrl();
-  state.q = '';
 
   async function load() {
     writePaginationToUrl({ ...state, q: '' });

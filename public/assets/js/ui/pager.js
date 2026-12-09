@@ -37,18 +37,20 @@ export function renderPagination(mount, state) {
 
   mount.innerHTML = `
     <nav class="pager" aria-label="Pagination">
-      <div class="pager__group">
-        <button type="button" class="pager__btn" data-first aria-label="First page" ${atStart ? 'disabled' : ''}>${icon('first')}</button>
-        <button type="button" class="pager__btn" data-prev aria-label="Previous page" ${atStart ? 'disabled' : ''}>${icon('prev')}</button>
-      </div>
       <div class="pager__status">
         <span class="pager__label">Page</span>
         <input class="pager__input" type="text" inputmode="numeric" pattern="[0-9]*" value="${current}" aria-label="Page number" data-page-input />
-        <span class="pager__label">of ${totalPages.toLocaleString()}</span>
+        <span class="pager__label pager__of">of ${totalPages.toLocaleString()}</span>
       </div>
-      <div class="pager__group">
-        <button type="button" class="pager__btn" data-next aria-label="Next page" ${atEnd ? 'disabled' : ''}>${icon('next')}</button>
-        <button type="button" class="pager__btn" data-last aria-label="Last page" ${atEnd ? 'disabled' : ''}>${icon('last')}</button>
+      <div class="pager__navs">
+        <div class="pager__group">
+          <button type="button" class="pager__btn" data-first aria-label="First page" ${atStart ? 'disabled' : ''}>${icon('first')}</button>
+          <button type="button" class="pager__btn" data-prev aria-label="Previous page" ${atStart ? 'disabled' : ''}>${icon('prev')}</button>
+        </div>
+        <div class="pager__group">
+          <button type="button" class="pager__btn" data-next aria-label="Next page" ${atEnd ? 'disabled' : ''}>${icon('next')}</button>
+          <button type="button" class="pager__btn" data-last aria-label="Last page" ${atEnd ? 'disabled' : ''}>${icon('last')}</button>
+        </div>
       </div>
     </nav>
   `;

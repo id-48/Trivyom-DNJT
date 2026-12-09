@@ -40,7 +40,7 @@ if (root) {
             return `<tr class="company-row">
               <td data-label="#" class="company-row__num">${num}</td>
               <td data-label="Name" class="company-row__name"><span class="chip chip--truncate">${escapeHtml(row.name)}</span></td>
-              <td data-label="" class="company-row__actions">
+              <td data-label="Actions" class="company-row__actions">
                 <div class="data-table__actions">
                   <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit="${row.id}" aria-label="Edit">
                     <svg class="icon"><use href="#icon-pencil"></use></svg>
