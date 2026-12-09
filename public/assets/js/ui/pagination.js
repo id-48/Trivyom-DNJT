@@ -14,65 +14,61 @@ export function renderPagination(mount, state) {
     mount.innerHTML = '';
     return;
   }
-  const from = (page - 1) * perPage + 1;
-  const to = Math.min(page * perPage, total);
-  const perId = `per-page-${Math.random().toString(36).slice(2, 8)}`;
 
-  const pageButtons = [];
-  const addPage = (p) => {
-    pageButtons.push(
-      `<button type="button" class="pagination__page${p === page ? ' is-active' : ''}" data-page="${p}" ${p === page ? 'aria-current="page"' : ''}>${p}</button>`
-    );
-  };
-
-  if (pages <= 7) {
-    for (let p = 1; p <= pages; p++) addPage(p);
-  } else {
-    addPage(1);
-    if (page > 3) pageButtons.push('<span class="pagination__ellipsis">…</span>');
-    for (let p = Math.max(2, page - 1); p <= Math.min(pages - 1, page + 1); p++) addPage(p);
-    if (page < pages - 2) pageButtons.push('<span class="pagination__ellipsis">…</span>');
-    addPage(pages);
-  }
+  const totalPages = Math.max(1, pages || 1);
+  const current = Math.min(Math.max(1, page), totalPages);
 
   mount.innerHTML = `
-    <div class="pagination">
-      <span class="pagination__meta">Showing ${from}–${to} of ${total.toLocaleString()}</span>
-      <div class="pagination__controls">
-        <div class="pagination__per">
-          <label class="pagination__per-label" for="${perId}">Rows</label>
-          <div class="pagination__select-wrap">
-            <select id="${perId}" class="pagination__select" data-per>
-              ${[10, 25, 50]
-                .map((n) => `<option value="${n}"${n === perPage ? ' selected' : ''}>${n}</option>`)
-                .join('')}
-            </select>
-          </div>
-        </div>
-        <div class="pagination__pages">
-          <button type="button" class="pagination__page" data-prev ${page <= 1 ? 'disabled' : ''}>Prev</button>
-          ${pageButtons.join('')}
-          <button type="button" class="pagination__page" data-next ${page >= pages ? 'disabled' : ''}>Next</button>
-        </div>
+    <div class="pagination" role="navigation" aria-label="Pagination">
+      <button type="button" class="pagination__nav" data-prev ${current <= 1 ? 'disabled' : ''}>Previous</button>
+      <div class="pagination__status">
+        <span>Page</span>
+        <input
+          class="pagination__page-input"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="${totalPages}"
+          value="${current}"
+          aria-label="Page number"
+          data-page-input
+        />
+        <span>of ${totalPages.toLocaleString()}</span>
       </div>
+      <button type="button" class="pagination__nav" data-next ${current >= totalPages ? 'disabled' : ''}>Next</button>
     </div>
   `;
 
+  const goTo = (raw) => {
+    let next = parseInt(String(raw), 10);
+    if (!Number.isFinite(next)) next = current;
+    next = Math.min(Math.max(1, next), totalPages);
+    if (next !== current) state.onChange({ page: next, per_page: perPage });
+    else {
+      const input = mount.querySelector('[data-page-input]');
+      if (input) input.value = String(current);
+    }
+  };
+
   mount.querySelector('[data-prev]')?.addEventListener('click', () => {
-    if (page > 1) state.onChange({ page: page - 1, per_page: perPage });
+    if (current > 1) state.onChange({ page: current - 1, per_page: perPage });
   });
   mount.querySelector('[data-next]')?.addEventListener('click', () => {
-    if (page < pages) state.onChange({ page: page + 1, per_page: perPage });
+    if (current < totalPages) state.onChange({ page: current + 1, per_page: perPage });
   });
-  mount.querySelector('[data-per]')?.addEventListener('change', (e) => {
-    const v = parseInt(e.target.value, 10);
-    state.onChange({ page: 1, per_page: v });
+
+  const input = mount.querySelector('[data-page-input]');
+  input?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      goTo(input.value);
+      input.blur();
+    }
   });
-  mount.querySelectorAll('[data-page]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const p = parseInt(btn.getAttribute('data-page'), 10);
-      if (p !== page) state.onChange({ page: p, per_page: perPage });
-    });
+  input?.addEventListener('change', () => goTo(input.value));
+  input?.addEventListener('blur', () => {
+    if (String(input.value) !== String(current)) goTo(input.value);
+    else input.value = String(current);
   });
 }
 

@@ -42,7 +42,7 @@ if (root) {
               <td data-label="Name"><span class="chip chip--truncate">${escapeHtml(row.name)}</span></td>
               <td data-label="Actions">
                 <div class="data-table__actions">
-                  <button type="button" class="btn btn-icon btn-ghost" data-edit="${row.id}" aria-label="Edit">
+                  <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit="${row.id}" aria-label="Edit">
                     <svg class="icon"><use href="#icon-pencil"></use></svg>
                   </button>
                   <button type="button" class="btn btn-icon btn-danger-soft" data-delete="${row.id}" aria-label="Delete">

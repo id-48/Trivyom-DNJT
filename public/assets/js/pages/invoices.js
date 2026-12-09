@@ -126,28 +126,27 @@ if (root) {
       ? `<span class="chip variant-lot__note">${escapeHtml(item.notes)}</span>`
       : '';
     const paid = item.payment_status === 'paid';
+    const cert = item.certificate_number
+      ? `<span class="chip chip--cert">${escapeHtml(item.certificate_number)}</span>`
+      : '';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}">
-      <div class="variant-lot__main">
-        <div class="variant-lot__line">
-          <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
-          ${statusBadge(paid ? 'paid' : 'unpaid')}
-          <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
-          <span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span>
-          <span class="text-sm text-muted">IGI ${escapeHtml(item.certificate_number || '—')}</span>
-          ${notes}
-        </div>
-      </div>
-      <div class="variant-lot__side" data-no-expand>
-        <label class="variant-lot__amount">
+      <div class="variant-lot__center">
+        <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
+        ${statusBadge(paid ? 'paid' : 'unpaid')}
+        <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
+        <span class="chip chip--company">${escapeHtml(item.company_name || '—')}</span>
+        ${cert}
+        ${notes}
+        <label class="variant-lot__amount" data-no-expand>
           <span class="label">Amount (INR)</span>
           <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
             data-amount-item="${item.id}" value=""
             ${paid ? 'disabled' : ''} placeholder="Enter amount" />
         </label>
-        <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
-          <svg class="icon"><use href="#icon-pencil"></use></svg>
-        </button>
       </div>
+      <button type="button" class="btn btn-icon btn-outline btn-icon--sm variant-lot__edit" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" data-no-expand aria-label="Edit lot">
+        <svg class="icon"><use href="#icon-pencil"></use></svg>
+      </button>
     </div>`;
   }
 
@@ -174,6 +173,14 @@ if (root) {
       };
       input.addEventListener('input', () => {
         input.value = String(input.value || '').replace(/[^0-9.]/g, '');
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          clearTimeout(timer);
+          save();
+          input.blur();
+        }
       });
       input.addEventListener('change', save);
       input.addEventListener('blur', () => {

@@ -5,7 +5,6 @@ $s = $stats ?? [];
 ?>
 <div class="dashboard-greeting">
     <h2>Dashboard</h2>
-    <p class="text-muted">Overview of auctions, companies, and settlements.</p>
 </div>
 
 <div class="stat-grid">
