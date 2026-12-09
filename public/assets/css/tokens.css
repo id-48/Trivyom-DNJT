@@ -1,35 +1,39 @@
 :root {
-  --bg: #efe8db;
-  --bg-2: #f6f1e8;
-  --card: #fdfcf5;
-  --card-line: #e8dfcf;
-  --ink: #17140f;
-  --ink-2: #6f675c;
-  --ink-3: #a39a8b;
-  --chip: #f1eadf;
-  --chip-line: #e4dac9;
-  --accent: #b08d57;
-  --danger: #a63a36;
-  --danger-bg: #f6e3e1;
-  --success: #2f6b4f;
-  --success-bg: #e3f0e8;
-  --warn: #9a6a1a;
-  --warn-bg: #f7ecd5;
-  --radius-card: 20px;
-  --radius-input: 14px;
+  /* Light theme — Contacts Admin reference */
+  --bg: #f8fafc;
+  --bg-2: #f1f5f9;
+  --card: #ffffff;
+  --card-line: #e2e8f0;
+  --ink: #0f172a;
+  --ink-2: #64748b;
+  --ink-3: #94a3b8;
+  --chip: #f1f5f9;
+  --chip-line: #e2e8f0;
+  --accent: #0d9488;
+  --accent-soft: #ccfbf1;
+  --accent-2: #f59e0b;
+  --accent-2-soft: #fef3c7;
+  --danger: #dc2626;
+  --danger-bg: #fee2e2;
+  --success: #059669;
+  --success-bg: #d1fae5;
+  --warn: #d97706;
+  --warn-bg: #fef3c7;
+  --radius-card: 16px;
+  --radius-input: 12px;
   --radius-pill: 999px;
-  --shadow-1: 0 1px 2px rgba(60, 45, 20, 0.05), 0 8px 30px rgba(60, 45, 20, 0.08);
-  --shadow-2: 0 20px 60px rgba(60, 45, 20, 0.18);
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --shadow-2: 0 12px 40px rgba(15, 23, 42, 0.12);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --drawer-w: 264px;
   --drawer-rail: 72px;
   --tap: 44px;
-  --page-pad: 16px;
+  --page-pad: 20px;
 }
 
 @media (max-width: 767px) {
   :root {
-    --page-pad: 12px;
+    --page-pad: 14px;
   }
 }

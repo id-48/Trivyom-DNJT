@@ -91,8 +91,7 @@ export function openDialog(opts) {
     document.body.appendChild(root);
     openCount += 1;
     document.body.style.overflow = 'hidden';
-
-    requestAnimationFrame(() => root.classList.add('is-open'));
+    root.classList.add('is-open');
 
     const dialogEl = root.querySelector('.dialog');
     dialogEl.addEventListener('keydown', (e) => trapKey(e, dialogEl));
@@ -182,7 +181,7 @@ export function createDialogShell(title, { wide = false } = {}) {
 
   document.body.appendChild(root);
   document.body.style.overflow = 'hidden';
-  requestAnimationFrame(() => root.classList.add('is-open'));
+  root.classList.add('is-open');
 
   return {
     el: root,

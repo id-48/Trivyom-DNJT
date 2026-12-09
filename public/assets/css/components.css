@@ -52,21 +52,35 @@
 }
 
 .btn-primary {
-  background: var(--ink);
-  color: var(--card);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #0f766e;
+  border-color: #0f766e;
 }
 
 .btn-outline {
-  background: transparent;
-  border-color: var(--ink);
+  background: #fff;
+  border-color: var(--card-line);
   color: var(--ink);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .btn-danger {
   background: var(--danger);
   color: #fff;
   border-color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  filter: brightness(0.95);
 }
 
 .btn-ghost {
@@ -597,9 +611,9 @@
 }
 
 .pagination__page.is-active {
-  background: var(--ink);
-  color: var(--card);
-  border-color: var(--ink);
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
 }
 
 .pagination__page:disabled {
@@ -650,7 +664,7 @@
 }
 
 .data-table tbody tr:hover {
-  background: rgba(246, 241, 232, 0.6);
+  background: var(--bg-2);
 }
 
 .data-table__actions {
@@ -949,8 +963,8 @@
 }
 
 .chip-filter__btn.is-active {
-  background: var(--ink);
-  color: var(--card);
+  background: var(--accent);
+  color: #fff;
 }
 
 /* Strength meter */
@@ -1073,7 +1087,7 @@
 
 .steps__item.is-done,
 .steps__item.is-active {
-  background: var(--ink);
+  background: var(--accent);
 }
 
 .lot-desc {

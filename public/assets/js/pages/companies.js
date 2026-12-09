@@ -9,8 +9,6 @@ if (root) {
   const tableBody = root.querySelector('[data-table-body]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  const addBtn = document.querySelector('[data-add]');
-
   let state = readPaginationFromUrl();
 
   async function load() {
@@ -114,7 +112,9 @@ if (root) {
     });
   }
 
-  addBtn?.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-add]');
+    if (!btn) return;
     e.preventDefault();
     openCompanyDialog().catch((err) => {
       if (err?.message && err.message !== 'validation') toast(err.message, 'error');

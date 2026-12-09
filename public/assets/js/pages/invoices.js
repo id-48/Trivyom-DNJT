@@ -10,10 +10,10 @@ if (root) {
   const listEl = root.querySelector('[data-invoice-list]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  const addBtn = document.querySelector('[data-add]');
   const filters = root.querySelectorAll('[data-status-filter]');
 
   let state = { ...readPaginationFromUrl(), status: readPaginationFromUrl().status || '' };
+  let addOpening = false;
 
   function statusBadge(status) {
     return status === 'paid'
@@ -234,11 +234,21 @@ if (root) {
     });
   }
 
-  addBtn?.addEventListener('click', (e) => {
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-add]');
+    if (!btn) return;
     e.preventDefault();
-    openAddInvoiceDialog().catch((err) => {
-      if (err?.message && err.message !== 'validation') toast(err.message, 'error');
-    });
+    e.stopPropagation();
+    if (addOpening) return;
+    addOpening = true;
+    openAddInvoiceDialog()
+      .catch((err) => {
+        console.error(err);
+        toast(err?.message || 'Could not open Add Invoice', 'error');
+      })
+      .finally(() => {
+        addOpening = false;
+      });
   });
 
   async function openAddInvoiceDialog() {
@@ -259,16 +269,10 @@ if (root) {
       <div data-client-fields hidden></div>
     `;
 
-    const auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
-      placeholder: 'Select auction…',
-      fetchUrl: (q) => `/api/auctions/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({
-        id: row.id,
-        label: `Auction #${row.auction_no}`,
-        meta: `${Number(row.total_lots).toLocaleString()} lots`,
-      }),
-    });
-    auctionSelect.load('').catch(() => {});
+    let auctionSelect = null;
+    let previewData = null;
+    let dirty = false;
+    let parsing = false;
 
     const drop = shell.querySelector('[data-pdf-drop]');
     const pdfInput = drop.querySelector('input[type="file"]');
@@ -277,9 +281,64 @@ if (root) {
     const previewEl = shell.querySelector('[data-preview]');
     const clientHost = shell.querySelector('[data-client-fields]');
 
-    let previewData = null;
-    let dirty = false;
-    let parsing = false;
+    try {
+      auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
+        placeholder: 'Select auction…',
+        fetchUrl: (q) => `/api/auctions/options?q=${encodeURIComponent(q)}`,
+        mapRow: (row) => ({
+          id: row.id,
+          label: `Auction #${row.auction_no}`,
+          meta: `${Number(row.total_lots).toLocaleString()} lots`,
+        }),
+      });
+      auctionSelect.load('').catch(() => {});
+    } catch (err) {
+      shell.querySelector('[data-auction-select]').innerHTML =
+        `<p class="text-danger">${escapeHtml(err.message || 'Could not load auctions')}</p>`;
+    }
+
+    async function runParse() {
+      const auctionId = auctionSelect?.getValue?.();
+      if (!auctionId) {
+        toast('Select an auction first', 'warn');
+        return;
+      }
+      if (!pdfInput.files?.[0] || parsing) return;
+      parsing = true;
+      parseStatus.hidden = false;
+      parseStatus.innerHTML = `<div class="parse-loading"><span class="btn-spinner" aria-hidden="true"></span> Processing PDF…</div>`;
+      previewEl.hidden = true;
+      clientHost.hidden = true;
+      previewData = null;
+
+      const fd = new FormData();
+      fd.append('auction_id', String(auctionId));
+      fd.append('pdf', pdfInput.files[0]);
+      try {
+        const res = await api('/api/invoices/parse', { method: 'POST', body: fd });
+        previewData = res.data;
+        parseStatus.hidden = true;
+        previewEl.hidden = false;
+        previewEl.innerHTML = renderPreview(previewData);
+        if (previewData.sale_no && auctionSelect) {
+          try {
+            const match = await api(`/api/auctions/options?q=${previewData.sale_no}`);
+            const hit = (match.data || []).find((a) => String(a.auction_no) === String(previewData.sale_no));
+            if (hit) auctionSelect.setValue(hit.id);
+          } catch {
+            /* ignore match errors */
+          }
+        }
+        clientHost.hidden = false;
+        renderClientFields(clientHost, previewData);
+        dirty = true;
+      } catch (err) {
+        parseStatus.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
+        toast(err.message, 'error');
+      } finally {
+        parsing = false;
+      }
+    }
 
     drop.addEventListener('click', () => pdfInput.click());
     drop.addEventListener('dragover', (e) => {
@@ -310,45 +369,6 @@ if (root) {
       }
     });
 
-    async function runParse() {
-      const auctionId = auctionSelect.getValue();
-      if (!auctionId) {
-        toast('Select an auction first', 'warn');
-        return;
-      }
-      if (!pdfInput.files?.[0] || parsing) return;
-      parsing = true;
-      parseStatus.hidden = false;
-      parseStatus.innerHTML = `<div class="parse-loading"><span class="btn-spinner" aria-hidden="true"></span> Processing PDF…</div>`;
-      previewEl.hidden = true;
-      clientHost.hidden = true;
-      previewData = null;
-
-      const fd = new FormData();
-      fd.append('auction_id', String(auctionId));
-      fd.append('pdf', pdfInput.files[0]);
-      try {
-        const res = await api('/api/invoices/parse', { method: 'POST', body: fd });
-        previewData = res.data;
-        parseStatus.hidden = true;
-        previewEl.hidden = false;
-        previewEl.innerHTML = renderPreview(previewData);
-        if (previewData.sale_no) {
-          const match = await api(`/api/auctions/options?q=${previewData.sale_no}`);
-          const hit = (match.data || []).find((a) => String(a.auction_no) === String(previewData.sale_no));
-          if (hit) auctionSelect.setValue(hit.id);
-        }
-        clientHost.hidden = false;
-        renderClientFields(clientHost, previewData);
-        dirty = true;
-      } catch (err) {
-        parseStatus.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
-        toast(err.message, 'error');
-      } finally {
-        parsing = false;
-      }
-    }
-
     await openDialog({
       title: 'Add invoice',
       wide: true,
@@ -364,8 +384,16 @@ if (root) {
           toast('Upload a PDF to process first', 'warn');
           throw new Error('validation');
         }
-        const auctionId = auctionSelect.getValue();
+        const auctionId = auctionSelect?.getValue?.();
+        if (!auctionId) {
+          toast('Select an auction', 'error');
+          throw new Error('validation');
+        }
         const clientForm = shell.querySelector('[data-client-form]');
+        if (!clientForm) {
+          toast('Client details missing — re-upload PDF', 'error');
+          throw new Error('validation');
+        }
         const fd = new FormData(clientForm);
         fd.append('auction_id', String(auctionId));
         fd.append('tmp_token', previewData.tmp_token || '');
