@@ -1,4 +1,4 @@
-import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../core.js';
+import { api, baseUrl, escapeHtml, formatMoney } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
@@ -103,7 +103,7 @@ if (root) {
         </div>
       </div>
       <button type="button" class="btn btn-icon btn-outline expand-card__toggle" aria-label="Toggle lots" data-no-expand>
-        <svg class="icon"><use href="#icon-chevron-down"></use></svg>
+        <svg class="icon icon--sm"><use href="#icon-chevron-down"></use></svg>
       </button>
       <div class="expand-card__body">
         <div class="expand-card__inner">
@@ -123,31 +123,28 @@ if (root) {
    */
   function renderLotVariant(item, invoiceId) {
     const notes = item.notes
-      ? `<div class="variant-lot__chips"><span class="chip">${escapeHtml(item.notes)}</span></div>`
+      ? `<span class="chip variant-lot__note">${escapeHtml(item.notes)}</span>`
       : '';
-    const amountVal = item.company_price != null && item.company_price !== '' ? String(item.company_price) : '';
     const paid = item.payment_status === 'paid';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}">
       <div class="variant-lot__main">
-        <div class="variant-lot__head">
+        <div class="variant-lot__line">
           <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
           ${statusBadge(paid ? 'paid' : 'unpaid')}
-        </div>
-        <div class="variant-lot__title">${escapeHtml(item.title || '—')}</div>
-        <div class="variant-lot__meta">
+          <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
           <span class="chip chip--truncate">${escapeHtml(item.company_name || '—')}</span>
           <span class="text-sm text-muted">IGI ${escapeHtml(item.certificate_number || '—')}</span>
+          ${notes}
         </div>
-        ${notes}
       </div>
       <div class="variant-lot__side" data-no-expand>
         <label class="variant-lot__amount">
           <span class="label">Amount (INR)</span>
           <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
-            data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
-            ${paid ? 'disabled' : ''} placeholder="0.00" />
+            data-amount-item="${item.id}" value=""
+            ${paid ? 'disabled' : ''} placeholder="Enter amount" />
         </label>
-        <button type="button" class="btn btn-icon btn-outline" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
+        <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
           <svg class="icon"><use href="#icon-pencil"></use></svg>
         </button>
       </div>
@@ -302,8 +299,6 @@ if (root) {
         </div>
       </div>
       <div data-parse-status hidden></div>
-      <div data-preview hidden></div>
-      <div data-client-fields hidden></div>
     `;
 
     let auctionSelect = null;
@@ -315,8 +310,6 @@ if (root) {
     const pdfInput = drop.querySelector('input[type="file"]');
     const pdfName = shell.querySelector('[data-pdf-name]');
     const parseStatus = shell.querySelector('[data-parse-status]');
-    const previewEl = shell.querySelector('[data-preview]');
-    const clientHost = shell.querySelector('[data-client-fields]');
 
     try {
       auctionSelect = createSearchSelect(shell.querySelector('[data-auction-select]'), {
@@ -344,8 +337,6 @@ if (root) {
       parsing = true;
       parseStatus.hidden = false;
       parseStatus.innerHTML = `<div class="parse-loading"><span class="btn-spinner" aria-hidden="true"></span> Processing PDF…</div>`;
-      previewEl.hidden = true;
-      clientHost.hidden = true;
       previewData = null;
 
       const fd = new FormData();
@@ -354,9 +345,6 @@ if (root) {
       try {
         const res = await api('/api/invoices/parse', { method: 'POST', body: fd });
         previewData = res.data;
-        parseStatus.hidden = true;
-        previewEl.hidden = false;
-        previewEl.innerHTML = renderPreview(previewData);
         if (previewData.sale_no && auctionSelect) {
           try {
             const match = await api(`/api/auctions/options?q=${previewData.sale_no}`);
@@ -366,8 +354,8 @@ if (root) {
             /* ignore */
           }
         }
-        clientHost.hidden = false;
-        renderClientFields(clientHost, previewData);
+        parseStatus.hidden = false;
+        parseStatus.innerHTML = `<p class="text-sm text-success">PDF ready. Click Save invoice.</p>`;
         dirty = true;
       } catch (err) {
         parseStatus.innerHTML = `<p class="text-danger">${escapeHtml(err.message)}</p>`;
@@ -408,7 +396,6 @@ if (root) {
 
     await openDialog({
       title: 'Add invoice',
-      wide: true,
       body: shell,
       confirmLabel: 'Save invoice',
       dirty: () => dirty,
@@ -426,62 +413,21 @@ if (root) {
           toast('Select an auction', 'error');
           throw new Error('validation');
         }
-        const clientForm = shell.querySelector('[data-client-form]');
-        if (!clientForm) {
-          toast('Client details missing — re-upload PDF', 'error');
-          throw new Error('validation');
-        }
-        const fd = new FormData(clientForm);
+        const fd = new FormData();
         fd.append('auction_id', String(auctionId));
         fd.append('tmp_token', previewData.tmp_token || '');
         fd.append('pdf_name', pdfInput.files?.[0]?.name || 'invoice.pdf');
+        fd.append('bidcard_no', previewData.bidcard_no || '');
+        fd.append('client_name', previewData.client_name || '');
+        fd.append('client_email', previewData.client_email || '');
+        fd.append('client_phone', previewData.client_phone || '');
+        fd.append('client_address', previewData.client_address || '');
         if (pdfInput.files?.[0]) fd.append('pdf', pdfInput.files[0]);
         await api('/api/invoices', { method: 'POST', body: fd });
         toast('Invoice saved', 'success');
         load();
       },
     });
-  }
-
-  function renderPreview(data) {
-    const warnings =
-      data.warnings?.length > 0
-        ? `<ul class="warnings-list">${data.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`
-        : '';
-    const lots = (data.lots_preview || [])
-      .map(
-        (lot) => `<tr>
-        <td>${lot.lot_no}</td>
-        <td>${escapeHtml(lot.title || '—')}</td>
-        <td class="money">${formatMoney(lot.invoice_amount)}</td>
-        <td>${escapeHtml(lot.company_name || '—')}</td>
-        <td class="money">${formatMoneyInr(lot.company_price)}</td>
-        <td>${lot.found ? '<span class="badge badge--paid">Matched</span>' : '<span class="badge badge--unpaid">Missing</span>'}</td>
-      </tr>`
-      )
-      .join('');
-    return `
-      <p class="text-sm text-muted">Bidcard ${escapeHtml(data.bidcard_no || '')} · Settlement ${formatMoney(data.settlement_amount)}</p>
-      ${warnings}
-      <div class="table-wrap" style="margin-top:8px">
-        <table class="data-table lot-mini-table">
-          <thead><tr><th>Lot</th><th>Title</th><th>Invoice</th><th>Company</th><th>Price</th><th>DB</th></tr></thead>
-          <tbody>${lots}</tbody>
-        </table>
-      </div>
-    `;
-  }
-
-  function renderClientFields(mount, data) {
-    mount.innerHTML = `
-      <form data-client-form>
-        <div class="field"><label class="field__label">Bidcard</label><input class="input" name="bidcard_no" value="${escapeHtml(data.bidcard_no || '')}" /></div>
-        <div class="field"><label class="field__label">Client name</label><input class="input" name="client_name" value="${escapeHtml(data.client_name || '')}" /></div>
-        <div class="field"><label class="field__label">Email</label><input class="input" name="client_email" type="email" value="${escapeHtml(data.client_email || '')}" /></div>
-        <div class="field"><label class="field__label">Phone</label><input class="input" name="client_phone" value="${escapeHtml(data.client_phone || '')}" /></div>
-        <div class="field"><label class="field__label">Address</label><textarea class="textarea" name="client_address">${escapeHtml(data.client_address || '')}</textarea></div>
-      </form>
-    `;
   }
 
   filters.forEach((btn) => {

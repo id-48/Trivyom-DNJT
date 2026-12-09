@@ -16,6 +16,7 @@ export function renderPagination(mount, state) {
   }
   const from = (page - 1) * perPage + 1;
   const to = Math.min(page * perPage, total);
+  const perId = `per-page-${Math.random().toString(36).slice(2, 8)}`;
 
   const pageButtons = [];
   const addPage = (p) => {
@@ -28,23 +29,25 @@ export function renderPagination(mount, state) {
     for (let p = 1; p <= pages; p++) addPage(p);
   } else {
     addPage(1);
-    if (page > 3) pageButtons.push('<span>…</span>');
+    if (page > 3) pageButtons.push('<span class="pagination__ellipsis">…</span>');
     for (let p = Math.max(2, page - 1); p <= Math.min(pages - 1, page + 1); p++) addPage(p);
-    if (page < pages - 2) pageButtons.push('<span>…</span>');
+    if (page < pages - 2) pageButtons.push('<span class="pagination__ellipsis">…</span>');
     addPage(pages);
   }
 
   mount.innerHTML = `
     <div class="pagination">
-      <span>Showing ${from}–${to} of ${total.toLocaleString()}</span>
+      <span class="pagination__meta">Showing ${from}–${to} of ${total.toLocaleString()}</span>
       <div class="pagination__controls">
         <div class="pagination__per">
-          <label for="per-page">Rows</label>
-          <select id="per-page" data-per>
-            ${[10, 25, 50]
-              .map((n) => `<option value="${n}"${n === perPage ? ' selected' : ''}>${n}</option>`)
-              .join('')}
-          </select>
+          <label class="pagination__per-label" for="${perId}">Rows</label>
+          <div class="pagination__select-wrap">
+            <select id="${perId}" class="pagination__select" data-per>
+              ${[10, 25, 50]
+                .map((n) => `<option value="${n}"${n === perPage ? ' selected' : ''}>${n}</option>`)
+                .join('')}
+            </select>
+          </div>
         </div>
         <div class="pagination__pages">
           <button type="button" class="pagination__page" data-prev ${page <= 1 ? 'disabled' : ''}>Prev</button>
