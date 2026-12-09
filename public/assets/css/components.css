@@ -1037,7 +1037,7 @@
   margin-top: 4px;
   width: 18px;
   height: 18px;
-  accent-color: var(--ink);
+  accent-color: var(--accent);
 }
 
 /* Icon helper */
