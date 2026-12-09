@@ -1,4 +1,4 @@
-import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../api.js';
+import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
@@ -6,6 +6,7 @@ import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
+/* cache-bust: core.js migration 2026-12-09 */
 const root = document.querySelector('[data-page="invoices"]');
 if (root) {
   const listEl = root.querySelector('[data-invoice-list]');

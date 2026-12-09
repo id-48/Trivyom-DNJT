@@ -1,4 +1,4 @@
-import { api, escapeHtml } from '../api.js';
+import { api, escapeHtml } from '../core.js';
 
 const MOBILE = () => window.matchMedia('(max-width: 767px)').matches;
 

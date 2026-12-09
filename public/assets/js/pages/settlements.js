@@ -1,9 +1,10 @@
-import { api, escapeHtml, formatMoneyInr } from '../api.js';
+import { api, escapeHtml, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
 import { openDialog } from '../ui/dialog.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
+/* cache-bust: core.js migration 2026-12-09 */
 const root = document.querySelector('[data-page="settlements"]');
 if (root) {
   const tableBody = root.querySelector('[data-table-body]');

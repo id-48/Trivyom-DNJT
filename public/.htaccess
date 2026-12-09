@@ -9,7 +9,8 @@ DirectoryIndex index.php
 # Avoid week-long CDN/browser cache of stale ES modules
 <IfModule mod_headers.c>
   <FilesMatch "\.(js|css)$">
-    Header set Cache-Control "no-cache, must-revalidate"
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
   </FilesMatch>
 </IfModule>
 

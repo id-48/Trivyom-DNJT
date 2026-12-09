@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api } from '../core.js';
 import { toast } from '../ui/toast.js';
 
 const form = document.querySelector('[data-password-form]');

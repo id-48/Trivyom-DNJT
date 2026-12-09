@@ -1,4 +1,4 @@
-import { escapeHtml } from '../api.js';
+import { escapeHtml } from '../core.js';
 
 /**
  * Shared empty-state markup used across list pages.

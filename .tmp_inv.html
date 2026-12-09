@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-base-url="/dnjt">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="csrf-token" content="5e541393ff64a5f013a9e1afeb836deed64325263bd83603368bdb205b167b14">
+    <title>Invoice · Trivyom DNJT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/dnjt/assets/css/tokens.css?v=1796822235">
+    <link rel="stylesheet" href="/dnjt/assets/css/base.css?v=1796822235">
+    <link rel="stylesheet" href="/dnjt/assets/css/layout.css?v=1796820331">
+    <link rel="stylesheet" href="/dnjt/assets/css/components.css?v=1796822235">
+    <link rel="stylesheet" href="/dnjt/assets/css/pages.css?v=1796816599">
+    <link data-sprite-href="/dnjt/assets/icons/sprite.svg?v=1796816599" rel="preload" href="/dnjt/assets/icons/sprite.svg?v=1796816599" as="image" type="image/svg+xml">
+    <script type="importmap">{"imports":{"/dnjt/assets/js/api.js":"/dnjt/assets/js/api.js?v=1796822235","/dnjt/assets/js/ui/toast.js":"/dnjt/assets/js/ui/toast.js?v=1796816599","/dnjt/assets/js/ui/emptyState.js":"/dnjt/assets/js/ui/emptyState.js?v=1796822235","/dnjt/assets/js/ui/searchSelect.js":"/dnjt/assets/js/ui/searchSelect.js?v=1796816599","/dnjt/assets/js/ui/expandRow.js":"/dnjt/assets/js/ui/expandRow.js?v=1796816599","/dnjt/assets/js/ui/pagination.js":"/dnjt/assets/js/ui/pagination.js?v=1796816599","/dnjt/assets/js/ui/dialog.js":"/dnjt/assets/js/ui/dialog.js?v=1796822235","/dnjt/assets/js/app.js":"/dnjt/assets/js/app.js?v=1796816599","/dnjt/assets/js/pages/password.js":"/dnjt/assets/js/pages/password.js?v=1796816599","/dnjt/assets/js/pages/companies.js":"/dnjt/assets/js/pages/companies.js?v=1796822235","/dnjt/assets/js/pages/auctions.js":"/dnjt/assets/js/pages/auctions.js?v=1796822235","/dnjt/assets/js/pages/invoices.js":"/dnjt/assets/js/pages/invoices.js?v=1796822235","/dnjt/assets/js/pages/kit.js":"/dnjt/assets/js/pages/kit.js?v=1796816599","/dnjt/assets/js/pages/settlements.js":"/dnjt/assets/js/pages/settlements.js?v=1796822235"}}</script></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>
+  </symbol>
+  <symbol id="icon-gavel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m14 4 6 6"/><path d="m4 14 6 6"/><path d="m17 7-3 3"/><path d="m7 17 3-3"/><path d="m2 22 5-5"/>
+  </symbol>
+  <symbol id="icon-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="2" width="16" height="20" rx="1"/><path d="M9 6h.01M9 10h.01M9 14h.01M9 18h.01M15 6h.01M15 10h.01M15 14h.01M15 18h.01"/>
+  </symbol>
+  <symbol id="icon-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/>
+  </symbol>
+  <symbol id="icon-wallet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2"/><path d="M3 7h18"/><path d="M16 12h2a2 2 0 0 1 0 4h-2z"/>
+  </symbol>
+  <symbol id="icon-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="8" cy="15" r="4"/><path d="m12 11 9-9M21 4l-2 2"/>
+  </symbol>
+  <symbol id="icon-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>
+  </symbol>
+  <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 5v14M5 12h14"/>
+  </symbol>
+  <symbol id="icon-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+  </symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>
+  </symbol>
+  <symbol id="icon-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m6 9 6 6 6-6"/>
+  </symbol>
+  <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="7"/><path d="m20 20-3-3"/>
+  </symbol>
+  <symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 6 6 18M6 6l12 12"/>
+  </symbol>
+  <symbol id="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+  </symbol>
+  <symbol id="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 7 10 7a18.45 18.45 0 0 1-2.16 3.19"/><path d="M6.12 6.12A10.94 10.94 0 0 0 2 12s3.5 7 10 7a10.94 10.94 0 0 0 4.1-.76"/><path d="M2 2l20 20"/><path d="M14.12 14.12a3 3 0 0 1-4.24-4.24"/>
+  </symbol>
+  <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/>
+  </symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 6 9 17l-5-5"/>
+  </symbol>
+  <symbol id="icon-alert-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
+  </symbol>
+  <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 6h16M4 12h16M4 18h16"/>
+  </symbol>
+</svg><div class="app-shell">
+    <div class="drawer-scrim" aria-hidden="true"></div>
+    <aside class="app-drawer" aria-label="Main navigation">
+        <div class="app-drawer__brand">
+            <div class="app-drawer__mark">TD</div>
+            <div class="app-drawer__title">Trivyom DNJT</div>
+        </div>
+        <nav class="app-drawer__nav">
+                            <a class="nav-item"
+                   href="/dnjt/"
+                   title="Dashboard">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-home"></use></svg>                    <span class="nav-item__label">Dashboard</span>
+                </a>
+                            <a class="nav-item"
+                   href="/dnjt/auctions"
+                   title="1. Auction">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-gavel"></use></svg>                    <span class="nav-item__label">1. Auction</span>
+                </a>
+                            <a class="nav-item"
+                   href="/dnjt/companies"
+                   title="2. Company">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-building"></use></svg>                    <span class="nav-item__label">2. Company</span>
+                </a>
+                            <a class="nav-item is-active"
+                   href="/dnjt/invoices"
+                   title="3. Invoice">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-file-text"></use></svg>                    <span class="nav-item__label">3. Invoice</span>
+                </a>
+                            <a class="nav-item"
+                   href="/dnjt/settlements"
+                   title="4. Settlement">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-wallet"></use></svg>                    <span class="nav-item__label">4. Settlement</span>
+                </a>
+                    </nav>
+        <footer class="app-drawer__footer">
+                            <p class="drawer-email">admin@admin.com</p>
+                        <a class="nav-item" href="/dnjt/profile/password" title="Change Password">
+                <svg class="icon" aria-hidden="true"><use href="#icon-key"></use></svg>                <span class="footer-link__label">Change Password</span>
+            </a>
+            <form id="logout-form" method="post" action="/dnjt/logout">
+                <input type="hidden" name="_csrf" value="5e541393ff64a5f013a9e1afeb836deed64325263bd83603368bdb205b167b14">
+                <button type="submit" class="nav-item" style="width:100%;border:none;background:transparent;cursor:pointer" title="Log out">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-log-out"></use></svg>                    <span class="footer-link__label">Log out</span>
+                </button>
+            </form>
+        </footer>
+    </aside>
+    <div class="app-main">
+        <header class="app-topbar">
+            <button type="button" class="btn btn-icon btn-outline" data-drawer-open aria-label="Open menu">
+                <svg class="icon" aria-hidden="true"><use href="#icon-menu"></use></svg>            </button>
+            <span class="app-topbar__title">Invoice</span>
+        </header>
+        <main class="app-content">
+            <header class="page-header">
+    <div>
+        <h1>Invoice</h1>
+        <p class="page-header__meta"><span data-count>—</span></p>
+    </div>
+    <div class="page-header__actions">
+        <button type="button" class="btn btn-primary" data-add>
+            <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>            Add Invoice
+        </button>
+    </div>
+</header>
+
+<section data-page="invoices">
+    <div class="filter-bar">
+        <input class="input" type="search" data-search placeholder="Search client, bidcard, auction…" autocomplete="off">
+        <div class="chip-filter" role="group" aria-label="Status filter">
+            <button type="button" class="chip-filter__btn is-active" data-status-filter="">All</button>
+            <button type="button" class="chip-filter__btn" data-status-filter="paid">Paid</button>
+            <button type="button" class="chip-filter__btn" data-status-filter="unpaid">Unpaid</button>
+        </div>
+    </div>
+    <div data-invoice-list></div>
+    <div data-pagination></div>
+</section>
+<script type="module" src="/dnjt/assets/js/pages/invoices.js?v=1796822235"></script>
+        </main>
+    </div>
+</div>
+<script type="module" src="/dnjt/assets/js/app.js?v=1796816599"></script>
+</body>
+</html>

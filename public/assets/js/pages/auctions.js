@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatDate, formatInt, baseUrl } from '../api.js';
+import { api, escapeHtml, formatDate, formatInt, baseUrl } from '../core.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pagination.js';
