@@ -10,7 +10,8 @@ if (root) {
   const listEl = root.querySelector('[data-invoice-list]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  const addBtn = root.querySelector('[data-add]');
+  // Button lives in page header (outside [data-page])
+  const addBtn = document.querySelector('[data-add]');
   const filters = root.querySelectorAll('[data-status-filter]');
 
   let state = { ...readPaginationFromUrl(), status: readPaginationFromUrl().status || '' };

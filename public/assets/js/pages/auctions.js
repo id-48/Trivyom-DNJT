@@ -9,7 +9,8 @@ if (root) {
   const tableBody = root.querySelector('[data-table-body]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  const addBtn = root.querySelector('[data-add]');
+  // Button lives in page header (outside [data-page])
+  const addBtn = document.querySelector('[data-add]');
 
   let state = readPaginationFromUrl();
 
