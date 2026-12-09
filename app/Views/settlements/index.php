@@ -11,9 +11,6 @@ declare(strict_types=1);
 
 <section data-page="settlements">
     <div class="card card--flush">
-        <div class="toolbar">
-            <input class="input" type="search" data-search placeholder="Search company…" autocomplete="off">
-        </div>
         <div class="table-wrap">
             <table class="data-table data-table--responsive">
                 <thead>

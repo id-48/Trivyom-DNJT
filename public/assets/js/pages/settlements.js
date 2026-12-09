@@ -9,18 +9,17 @@ const root = document.querySelector('[data-page="settlements"]');
 if (root) {
   const tableBody = root.querySelector('[data-table-body]');
   const paginationEl = root.querySelector('[data-pagination]');
-  const searchInput = root.querySelector('[data-search]');
 
   let state = readPaginationFromUrl();
+  state.q = '';
 
   async function load() {
-    writePaginationToUrl(state);
+    writePaginationToUrl({ ...state, q: '' });
     tableBody.innerHTML = `<tr><td colspan="5"><div class="skeleton skeleton-row"></div></td></tr>`;
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
         per_page: String(state.per_page),
-        q: state.q || '',
       });
       const res = await api(`/api/settlements/companies?${qs}`);
       const rows = res.data || [];
@@ -197,17 +196,6 @@ if (root) {
       openSettleDialog(id, name);
     }
   });
-
-  let searchDebounce;
-  searchInput?.addEventListener('input', () => {
-    clearTimeout(searchDebounce);
-    searchDebounce = setTimeout(() => {
-      state.q = searchInput.value.trim();
-      state.page = 1;
-      load();
-    }, 300);
-  });
-  if (state.q) searchInput.value = state.q;
 
   load();
 }

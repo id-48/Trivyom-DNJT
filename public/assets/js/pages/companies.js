@@ -37,10 +37,10 @@ if (root) {
         tableBody.innerHTML = rows
           .map((row, i) => {
             const num = offset + i + 1;
-            return `<tr>
-              <td data-label="#">${num}</td>
-              <td data-label="Name"><span class="chip chip--truncate">${escapeHtml(row.name)}</span></td>
-              <td data-label="Actions">
+            return `<tr class="company-row">
+              <td data-label="#" class="company-row__num">${num}</td>
+              <td data-label="Name" class="company-row__name"><span class="chip chip--truncate">${escapeHtml(row.name)}</span></td>
+              <td data-label="" class="company-row__actions">
                 <div class="data-table__actions">
                   <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit="${row.id}" aria-label="Edit">
                     <svg class="icon"><use href="#icon-pencil"></use></svg>
