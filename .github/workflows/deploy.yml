@@ -21,7 +21,24 @@ jobs:
           port: ${{ secrets.HOSTINGER_SSH_PORT }}
           script_stop: true
           script: |
-            set -e
-            export APP_DIR="$HOME/apps/Trivyom-DNJT"
-            export PHP_BIN="/opt/alt/php83/usr/bin/php"
-            bash "$APP_DIR/scripts/deploy-remote.sh"
+            set -euo pipefail
+            APP_DIR="${{ secrets.HOSTINGER_APP_DIR }}"
+            PHP_BIN="/opt/alt/php83/usr/bin/php"
+            cd "$APP_DIR"
+            # Keep production env
+            if [ ! -f .env ]; then
+              echo "Missing .env on server" >&2
+              exit 1
+            fi
+            git fetch origin main
+            git reset --hard origin/main
+            if [ -f composer.phar ]; then
+              "$PHP_BIN" composer.phar install --no-dev --optimize-autoloader --no-interaction
+            else
+              composer install --no-dev --optimize-autoloader --no-interaction
+            fi
+            mkdir -p storage/Data storage/Invoices storage/logs
+            chmod -R ug+rwx storage || true
+            # Ensure web symlink
+            ln -sfn "$APP_DIR/public" "$HOME/domains/anthemknight.tech/public_html/dnjt"
+            echo "Deploy OK: $(git rev-parse --short HEAD)"
