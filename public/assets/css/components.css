@@ -745,11 +745,6 @@
   border-top: none;
 }
 
-/* Legacy class leftover — hide if stale JS ever renders it */
-.pagination:not(.pager) {
-  /* no-op: pager uses .pager */
-}
-
 .data-table__actions {
   display: flex;
   gap: 6px;
