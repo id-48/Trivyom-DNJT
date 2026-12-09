@@ -5,7 +5,6 @@ declare(strict_types=1);
     <div>
         <h1>Settlement</h1>
         <p class="page-header__meta"><span data-count>—</span></p>
-        <p class="text-sm text-muted" style="margin-top:4px">Totals from invoice lot amounts (INR). Settle → bill no + select lots → mark paid.</p>
     </div>
 </header>
 

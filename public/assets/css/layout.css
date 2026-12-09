@@ -200,8 +200,20 @@
   }
 }
 
-/* Mobile: off-canvas */
+/* Mobile: off-canvas + content scrolls under topbar, scrollbar hidden */
 @media (max-width: 767px) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
   .app-drawer {
     transform: translateX(-100%);
     width: min(var(--drawer-w), 88vw);
@@ -218,10 +230,31 @@
 
   .app-main {
     margin-left: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
   }
 
   .app-topbar {
     display: flex;
+    flex-shrink: 0;
+  }
+
+  .app-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .app-content::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
   }
 }
 
