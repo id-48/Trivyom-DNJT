@@ -975,7 +975,16 @@
 }
 
 .variant-lot__note {
-  max-width: 10rem;
+  max-width: 20rem;
+  width: max-content;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.35;
+  align-items: unset;
+  border-radius: 12px;
 }
 
 .input--amount {
