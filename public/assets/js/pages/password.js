@@ -4,7 +4,9 @@ import { toast } from '../ui/toast.js';
 const form = document.querySelector('[data-password-form]');
 if (form) {
   const bar = form.querySelector('[data-strength-bar]');
+  const currentInput = form.querySelector('[name="current_password"]');
   const newInput = form.querySelector('[name="new_password"]');
+  const confirmInput = form.querySelector('[name="confirm_password"]');
   const submitBtn = form.querySelector('[type="submit"]');
 
   function scorePassword(pw) {
@@ -28,13 +30,22 @@ if (form) {
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const current_password = String(currentInput?.value ?? '');
+    const new_password = String(newInput?.value ?? '');
+    const confirm_password = String(confirmInput?.value ?? '');
+
+    if (new_password !== confirm_password) {
+      toast('Passwords do not match', 'error');
+      confirmInput?.focus();
+      return;
+    }
+
     submitBtn.disabled = true;
     submitBtn.classList.add('is-loading');
     try {
-      const fd = new FormData(form);
       await api('/profile/password', {
         method: 'POST',
-        json: Object.fromEntries(fd.entries()),
+        json: { current_password, new_password, confirm_password },
       });
       toast('Password updated', 'success');
       form.reset();

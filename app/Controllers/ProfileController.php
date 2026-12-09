@@ -23,7 +23,11 @@ final class ProfileController
     {
         $current = (string) $request->input('current_password', '');
         $new = (string) $request->input('new_password', '');
-        $confirm = (string) $request->input('confirm_password', '');
+        $confirm = (string) (
+            $request->input('confirm_password')
+            ?? $request->input('password_confirmation')
+            ?? ''
+        );
 
         $userId = Auth::id();
         if ($userId === null) {
@@ -33,13 +37,13 @@ final class ProfileController
 
         $stmt = Db::pdo()->prepare('SELECT password_hash FROM users WHERE id = ?');
         $stmt->execute([$userId]);
-        $row = $stmt->fetch();
+        $row = $stmt->fetch(\PDO::FETCH_ASSOC);
         if (!$row || !password_verify($current, (string) $row['password_hash'])) {
             Response::json(false, null, 'Current password is incorrect', null, 422);
             return;
         }
 
-        if ($new !== $confirm) {
+        if ($new === '' || $confirm === '' || !hash_equals($new, $confirm)) {
             Response::json(false, null, 'Passwords do not match', null, 422);
             return;
         }

@@ -8,10 +8,10 @@ $activeNav = $activeNav ?? '';
 $userEmail = Auth::email() ?? '';
 $nav = [
     ['id' => 'dashboard', 'label' => 'Dashboard', 'href' => url('/'), 'icon' => 'home'],
-    ['id' => 'auctions', 'label' => '1. Auction', 'href' => url('/auctions'), 'icon' => 'gavel'],
-    ['id' => 'companies', 'label' => '2. Company', 'href' => url('/companies'), 'icon' => 'building'],
-    ['id' => 'invoices', 'label' => '3. Invoice', 'href' => url('/invoices'), 'icon' => 'file-text'],
-    ['id' => 'settlements', 'label' => '4. Settlement', 'href' => url('/settlements'), 'icon' => 'wallet'],
+    ['id' => 'auctions', 'label' => 'Auction', 'href' => url('/auctions'), 'icon' => 'gavel'],
+    ['id' => 'companies', 'label' => 'Company', 'href' => url('/companies'), 'icon' => 'building'],
+    ['id' => 'invoices', 'label' => 'Invoice', 'href' => url('/invoices'), 'icon' => 'file-text'],
+    ['id' => 'settlements', 'label' => 'Settlement', 'href' => url('/settlements'), 'icon' => 'wallet'],
 ];
 ?>
 <!DOCTYPE html>
