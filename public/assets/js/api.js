@@ -1,3 +1,4 @@
+/* build: 2026-12-09-cachebust */
 function csrfToken() {
   const meta = document.querySelector('meta[name="csrf-token"]');
   return meta ? meta.getAttribute('content') : '';

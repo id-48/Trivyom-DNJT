@@ -56,6 +56,41 @@ function asset(string $path): string
     return $url;
 }
 
+/**
+ * Import map so ES module relative imports also get ?v= cache-bust
+ * (CDN was serving stale api.js without formatMoneyInr).
+ */
+function js_import_map(): string
+{
+    $root = base_path('public/assets/js');
+    if (!is_dir($root)) {
+        return '';
+    }
+    $imports = [];
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if (!$file->isFile() || strtolower($file->getExtension()) !== 'js') {
+            continue;
+        }
+        $full = str_replace('\\', '/', $file->getPathname());
+        $publicRoot = str_replace('\\', '/', base_path('public'));
+        $rel = ltrim(substr($full, strlen($publicRoot)), '/'); // assets/js/...
+        if (!str_starts_with($rel, 'assets/js/')) {
+            continue;
+        }
+        $bare = url($rel);
+        $versioned = asset(substr($rel, strlen('assets/')));
+        $imports[$bare] = $versioned;
+    }
+    if ($imports === []) {
+        return '';
+    }
+    $json = json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return '<script type="importmap">' . $json . '</script>';
+}
+
 function csrf_token(): string
 {
     return Csrf::token();

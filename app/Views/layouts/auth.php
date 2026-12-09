@@ -18,6 +18,7 @@ $pageTitle = $pageTitle ?? 'Trivyom DNJT';
     <link rel="stylesheet" href="<?= e(asset('css/components.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/pages.css')) ?>">
     <link data-sprite-href="<?= e(asset('icons/sprite.svg')) ?>" rel="preload" href="<?= e(asset('icons/sprite.svg')) ?>" as="image" type="image/svg+xml">
+    <?= js_import_map() ?>
 </head>
 <body>
 <?php
