@@ -17,30 +17,50 @@ export function renderPagination(mount, state) {
 
   const totalPages = Math.max(1, pages || 1);
   const current = Math.min(Math.max(1, page), totalPages);
+  const atStart = current <= 1;
+  const atEnd = current >= totalPages;
+
+  const chevron = (dir) => {
+    if (dir === 'left') {
+      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    if (dir === 'right') {
+      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    if (dir === 'first') {
+      return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6 5 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 6 13 12l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+    return `<svg class="pagination__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m13 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  };
 
   mount.innerHTML = `
     <div class="pagination" role="navigation" aria-label="Pagination">
-      <button type="button" class="pagination__nav" data-prev ${current <= 1 ? 'disabled' : ''}>Previous</button>
+      <div class="pagination__group">
+        <button type="button" class="pagination__btn" data-first aria-label="First page" ${atStart ? 'disabled' : ''}>${chevron('first')}</button>
+        <button type="button" class="pagination__btn" data-prev aria-label="Previous page" ${atStart ? 'disabled' : ''}>${chevron('left')}</button>
+      </div>
       <div class="pagination__status">
         <span>Page</span>
         <input
           class="pagination__page-input"
-          type="number"
+          type="text"
           inputmode="numeric"
-          min="1"
-          max="${totalPages}"
+          pattern="[0-9]*"
           value="${current}"
           aria-label="Page number"
           data-page-input
         />
         <span>of ${totalPages.toLocaleString()}</span>
       </div>
-      <button type="button" class="pagination__nav" data-next ${current >= totalPages ? 'disabled' : ''}>Next</button>
+      <div class="pagination__group">
+        <button type="button" class="pagination__btn" data-next aria-label="Next page" ${atEnd ? 'disabled' : ''}>${chevron('right')}</button>
+        <button type="button" class="pagination__btn" data-last aria-label="Last page" ${atEnd ? 'disabled' : ''}>${chevron('last')}</button>
+      </div>
     </div>
   `;
 
   const goTo = (raw) => {
-    let next = parseInt(String(raw), 10);
+    let next = parseInt(String(raw).replace(/[^\d]/g, ''), 10);
     if (!Number.isFinite(next)) next = current;
     next = Math.min(Math.max(1, next), totalPages);
     if (next !== current) state.onChange({ page: next, per_page: perPage });
@@ -50,11 +70,17 @@ export function renderPagination(mount, state) {
     }
   };
 
+  mount.querySelector('[data-first]')?.addEventListener('click', () => {
+    if (!atStart) state.onChange({ page: 1, per_page: perPage });
+  });
   mount.querySelector('[data-prev]')?.addEventListener('click', () => {
-    if (current > 1) state.onChange({ page: current - 1, per_page: perPage });
+    if (!atStart) state.onChange({ page: current - 1, per_page: perPage });
   });
   mount.querySelector('[data-next]')?.addEventListener('click', () => {
-    if (current < totalPages) state.onChange({ page: current + 1, per_page: perPage });
+    if (!atEnd) state.onChange({ page: current + 1, per_page: perPage });
+  });
+  mount.querySelector('[data-last]')?.addEventListener('click', () => {
+    if (!atEnd) state.onChange({ page: totalPages, per_page: perPage });
   });
 
   const input = mount.querySelector('[data-page-input]');

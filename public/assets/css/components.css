@@ -586,36 +586,60 @@
   }
 }
 
-/* Pagination — Previous | Page N of M | Next */
+/* Pagination — « < Page N of M > » */
 .pagination {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 12px 16px;
-  padding: 16px 12px 8px;
+  gap: 14px 18px;
+  padding: 16px 12px 12px;
   border-top: none;
   font-size: 0.875rem;
   color: var(--ink-2);
 }
 
-.pagination__nav {
-  min-height: 36px;
-  padding: 8px 16px;
-  border-radius: var(--radius-pill);
+.pagination__group {
+  display: inline-flex;
+  align-items: stretch;
   border: 1px solid var(--card-line);
+  border-radius: 10px;
+  overflow: hidden;
   background: #fff;
-  color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  line-height: 1;
 }
 
-.pagination__nav:disabled {
+.pagination__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-right: 1px solid var(--card-line);
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pagination__btn:last-child {
+  border-right: none;
+}
+
+.pagination__btn:hover:not(:disabled) {
+  background: var(--bg-2);
+}
+
+.pagination__btn:disabled {
   color: var(--ink-3);
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.pagination__icon {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 
 .pagination__status {
@@ -623,54 +647,40 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  flex-wrap: wrap;
   color: var(--ink-2);
   font-size: 0.875rem;
   white-space: nowrap;
 }
 
 .pagination__page-input {
-  width: 3.25rem;
-  min-height: 32px;
-  padding: 4px 6px;
+  width: 2.75rem;
+  height: 36px;
+  padding: 0 6px;
   border: 1px solid var(--card-line);
   border-radius: 8px;
   background: #fff;
   color: var(--ink);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
   box-sizing: border-box;
 }
 
-.pagination__page-input::-webkit-outer-spin-button,
-.pagination__page-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.pagination__page-input[type='number'] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
 @media (max-width: 640px) {
   .pagination {
-    gap: 10px;
-    padding: 14px 8px 6px;
-  }
-
-  .pagination__nav {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 8px 12px;
+    gap: 10px 12px;
+    padding: 14px 8px 10px;
   }
 
   .pagination__status {
     order: -1;
     width: 100%;
-    justify-content: center;
+  }
+
+  .pagination__btn {
+    width: 40px;
+    height: 40px;
   }
 }
 
@@ -908,16 +918,22 @@
   border-radius: 12px;
 }
 
-.variant-lot__center {
+.variant-lot__start {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px 10px;
-  max-height: 4.6em;
-  overflow: hidden;
+}
+
+.variant-lot__end {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
 }
 
 .variant-lot__lot {
@@ -943,32 +959,13 @@
   max-width: 10rem;
 }
 
-.variant-lot__amount {
-  display: grid;
-  gap: 2px;
-  width: 118px;
-  flex-shrink: 0;
-}
-
-.variant-lot__amount .label {
-  font-size: 0.625rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-3);
-}
-
-.variant-lot__edit {
-  margin-left: auto;
-  flex-shrink: 0;
-  align-self: center;
-}
-
 .input--amount {
-  width: 100%;
+  width: 118px;
   min-height: 36px;
   padding: 0 10px;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 @media (max-width: 720px) {
@@ -997,12 +994,11 @@
   .variant-lot {
     flex-wrap: wrap;
     align-items: flex-start;
+    gap: 10px;
   }
 
-  .variant-lot__center {
-    justify-content: flex-start;
-    max-height: none;
-    width: calc(100% - 44px);
+  .variant-lot__start {
+    width: 100%;
   }
 
   .variant-lot__title {
@@ -1013,19 +1009,13 @@
     -webkit-box-orient: vertical;
   }
 
-  .variant-lot__edit {
+  .variant-lot__end {
+    width: 100%;
     margin-left: 0;
-    position: absolute;
-    right: 12px;
-    top: 10px;
+    justify-content: flex-end;
   }
 
-  .variant-lot {
-    position: relative;
-    padding-right: 48px;
-  }
-
-  .variant-lot__amount {
+  .input--amount {
     width: 100%;
     max-width: 160px;
   }

@@ -129,24 +129,27 @@ if (root) {
     const cert = item.certificate_number
       ? `<span class="chip chip--cert">${escapeHtml(item.certificate_number)}</span>`
       : '';
+    const amountVal =
+      item.company_price !== null && item.company_price !== undefined && String(item.company_price) !== ''
+        ? String(item.company_price)
+        : '';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}">
-      <div class="variant-lot__center">
+      <div class="variant-lot__start">
         <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
-        ${statusBadge(paid ? 'paid' : 'unpaid')}
         <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
         <span class="chip chip--company">${escapeHtml(item.company_name || '—')}</span>
         ${cert}
         ${notes}
-        <label class="variant-lot__amount" data-no-expand>
-          <span class="label">Amount (INR)</span>
-          <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
-            data-amount-item="${item.id}" value=""
-            ${paid ? 'disabled' : ''} placeholder="Enter amount" />
-        </label>
+        <input class="input input--amount" type="text" inputmode="decimal" pattern="[0-9]*\\.?[0-9]*"
+          data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
+          ${paid ? 'disabled' : ''} placeholder="Enter amount" data-no-expand aria-label="Amount" />
       </div>
-      <button type="button" class="btn btn-icon btn-outline btn-icon--sm variant-lot__edit" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" data-no-expand aria-label="Edit lot">
-        <svg class="icon"><use href="#icon-pencil"></use></svg>
-      </button>
+      <div class="variant-lot__end" data-no-expand>
+        ${statusBadge(paid ? 'paid' : 'unpaid')}
+        <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
+          <svg class="icon"><use href="#icon-pencil"></use></svg>
+        </button>
+      </div>
     </div>`;
   }
 
