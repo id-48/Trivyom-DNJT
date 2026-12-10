@@ -87,12 +87,12 @@ if (root) {
           <input class="input" id="auc-no" name="auction_no" inputmode="numeric" pattern="[0-9]*" required />
         </div>
         <div class="field">
-          <label class="field__label">XLSX file *</label>
+          <label class="field__label">XLSX / CSV file *</label>
           <div class="dropzone" data-dropzone tabindex="0" role="button">
             <svg class="icon" style="margin:0 auto 8px;color:var(--ink-3)"><use href="#icon-upload"></use></svg>
-            <div>Drop file or click to browse</div>
+            <div>Drop .xlsx or .csv, or click to browse</div>
             <div class="dropzone__file" data-file-label hidden></div>
-            <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
+            <input type="file" name="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden />
           </div>
         </div>
         <div data-import-status hidden></div>
@@ -151,7 +151,7 @@ if (root) {
       onConfirm: async () => {
         const fd = new FormData(form);
         if (!fd.get('auction_no') || !fileInput.files?.[0]) {
-          toast('Auction number and XLSX file are required', 'error');
+          toast('Auction number and XLSX/CSV file are required', 'error');
           throw new Error('validation');
         }
         if (importStatus) {

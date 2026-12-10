@@ -132,10 +132,15 @@ final class AuctionController
             echo 'Not found';
             return;
         }
+        $stored = (string) $auction['file_path'];
+        $ext = strtolower(pathinfo($stored, PATHINFO_EXTENSION));
+        $mime = $ext === 'csv'
+            ? 'text/csv'
+            : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
         Response::file(
-            storage_path('Data/' . $auction['file_path']),
+            storage_path('Data/' . $stored),
             (string) $auction['file_name'],
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            $mime
         );
     }
 }

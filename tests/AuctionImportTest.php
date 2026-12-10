@@ -63,6 +63,57 @@ final class AuctionImportTest extends TestCase
         $pdo->prepare('DELETE FROM auctions WHERE id = ?')->execute([$result['auction_id']]);
     }
 
+    public function testImportsFinalSheetCsv(): void
+    {
+        $pdo = Db::pdo();
+        $auctionNo = 860000 + random_int(1, 9999);
+        $pdo->prepare('DELETE FROM auctions WHERE auction_no = ?')->execute([$auctionNo]);
+
+        $path = sys_get_temp_dir() . '/auction_final_' . bin2hex(random_bytes(4)) . '.csv';
+        $fh = fopen($path, 'wb');
+        fputcsv($fh, [
+            'Lot', 'Title', 'Description', 'Price', 'Price Base', 'Price / carat',
+            'Img URL', 'Video URL', 'Supplier Name', 'Stock Number', 'Certificate Number',
+            'Certificate URL', 'Vendor Phone',
+        ]);
+        for ($i = 1; $i <= 3; $i++) {
+            fputcsv($fh, [
+                $i,
+                "CSV title $i",
+                "Desc $i",
+                100 + $i,
+                80 + $i,
+                10,
+                'https://example.com/img.jpg',
+                'https://example.com/v',
+                'CSV Supplier',
+                "ST-$i",
+                "CERT$i",
+                'https://example.com/c',
+                '555-0100',
+            ]);
+        }
+        fclose($fh);
+
+        try {
+            $result = (new AuctionImportService())->import($auctionNo, [
+                'name' => 'HiBid Final sheet.csv',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+            $this->assertSame(3, $result['total_lots']);
+            $stmt = $pdo->prepare('SELECT title, company_id FROM auction_lots WHERE auction_id = ? ORDER BY lot_no');
+            $stmt->execute([$result['auction_id']]);
+            $lots = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $this->assertSame('CSV title 1', $lots[0]['title']);
+            $this->assertNotNull($lots[0]['company_id']);
+            $pdo->prepare('DELETE FROM auctions WHERE id = ?')->execute([$result['auction_id']]);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testImportsFinalSheetOnlyWithCompanies(): void
     {
         $pdo = Db::pdo();

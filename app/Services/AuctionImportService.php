@@ -16,12 +16,13 @@ final class AuctionImportService
      */
     public function import(int $auctionNo, array $file): array
     {
-        UploadGuard::assertXlsx($file);
+        $format = UploadGuard::assertAuctionFile($file);
         set_time_limit(300);
 
         $originalName = (string) $file['name'];
         $tmp = (string) $file['tmp_name'];
-        $destRel = $auctionNo . '_' . date('Ymd-His') . '_' . bin2hex(random_bytes(4)) . '.xlsx';
+        $ext = $format === 'csv' ? 'csv' : 'xlsx';
+        $destRel = $auctionNo . '_' . date('Ymd-His') . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $destAbs = storage_path('Data/' . $destRel);
 
         if (!@copy($tmp, $destAbs)) {
@@ -36,9 +37,7 @@ final class AuctionImportService
                 throw new \InvalidArgumentException('Auction #' . $auctionNo . ' already exists');
             }
 
-            $reader = IOFactory::createReader('Xlsx');
-            $reader->setReadDataOnly(true);
-            $spreadsheet = $reader->load($destAbs);
+            $spreadsheet = $this->loadSpreadsheet($destAbs, $format);
 
             $hasUpload = $this->hasSheet($spreadsheet, 'Upload Auction');
             $finalSheet = $this->findFinalSheet($spreadsheet);
@@ -53,7 +52,7 @@ final class AuctionImportService
                     $this->findSheet($spreadsheet, 'Upload Auction')
                 );
             } elseif ($finalSheet !== null) {
-                // Standalone "HiBid Final sheet.xlsx" (no Upload Auction sheet)
+                // Standalone HiBid Final sheet (.xlsx or .csv)
                 $result = $this->importFinalOnly($pdo, $auctionNo, $originalName, $destRel, $finalSheet);
             } else {
                 $result = $this->importLeadWorkbook($pdo, $auctionNo, $originalName, $destRel, $spreadsheet);
@@ -67,6 +66,31 @@ final class AuctionImportService
             }
             throw $e;
         }
+    }
+
+    private function loadSpreadsheet(string $path, string $format): Spreadsheet
+    {
+        if ($format === 'csv') {
+            $reader = IOFactory::createReader('Csv');
+            $reader->setReadDataOnly(true);
+            $reader->setInputEncoding('UTF-8');
+            $reader->setDelimiter(',');
+            $reader->setEnclosure('"');
+            $spreadsheet = $reader->load($path);
+            // Name sheet so Final-sheet detection by title also works for CSV uploads
+            $sheet = $spreadsheet->getActiveSheet();
+            $base = strtolower(pathinfo($path, PATHINFO_FILENAME));
+            if (str_contains($base, 'upload')) {
+                $sheet->setTitle('Upload Auction');
+            } else {
+                $sheet->setTitle('HiBid Final sheet');
+            }
+            return $spreadsheet;
+        }
+
+        $reader = IOFactory::createReader('Xlsx');
+        $reader->setReadDataOnly(true);
+        return $reader->load($path);
     }
 
     /**
