@@ -72,7 +72,7 @@ final class SettlementController
         ]);
     }
 
-    /** Unpaid lots for a company (lot no + title), optional lot_no search */
+    /** Unpaid lots for a company — search by lot, title, auction */
     public function items(Request $request): void
     {
         $companyId = (int) $request->param('id');
@@ -81,8 +81,15 @@ final class SettlementController
         $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\'';
         $params = [$companyId];
         if ($q !== '') {
-            $where .= ' AND (CAST(ii.lot_no AS CHAR) LIKE ? OR COALESCE(al.title, al.final_title, \'\') LIKE ?)';
+            $where .= ' AND (
+                CAST(ii.lot_no AS CHAR) LIKE ?
+                OR COALESCE(al.title, al.final_title, \'\') LIKE ?
+                OR CAST(a.auction_no AS CHAR) LIKE ?
+                OR COALESCE(i.bidcard_no, \'\') LIKE ?
+            )';
             $like = '%' . $q . '%';
+            $params[] = $like;
+            $params[] = $like;
             $params[] = $like;
             $params[] = $like;
         }

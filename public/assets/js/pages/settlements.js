@@ -76,8 +76,8 @@ if (root) {
           <label class="field__label" style="margin:0">Lots</label>
           <button type="button" class="btn btn-ghost text-sm" data-select-all>Select all</button>
         </div>
-        <input class="input" data-lot-search placeholder="Search lot no…" style="margin-bottom:8px" autocomplete="off" />
-        <div class="check-list" data-lot-list><div class="skeleton skeleton-row"></div></div>
+        <input class="input" data-lot-search placeholder="Search title, auction, lot…" style="margin-bottom:8px" autocomplete="off" />
+        <div class="check-list check-list--tall" data-lot-list><div class="skeleton skeleton-row"></div></div>
         <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>₹0.00</strong></p>
       </div>
     `;
@@ -159,6 +159,7 @@ if (root) {
     await openDialog({
       title: 'Record settlement',
       body,
+      wide: true,
       confirmLabel: 'Mark paid',
       onConfirm: async () => {
         const billNo = body.querySelector('[data-bill-no]')?.value?.trim() || '';

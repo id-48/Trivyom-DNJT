@@ -518,7 +518,7 @@
 }
 
 .dialog--wide {
-  max-width: 720px;
+  max-width: 880px;
 }
 
 .dialog__handle {
@@ -1500,6 +1500,10 @@
   border: 1px solid var(--card-line);
   border-radius: var(--radius-input);
   padding: 8px;
+}
+
+.check-list--tall {
+  max-height: min(52vh, 480px);
 }
 
 .check-list__item {
