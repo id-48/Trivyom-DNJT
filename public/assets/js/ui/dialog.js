@@ -45,6 +45,7 @@ function restoreFocus(el) {
  *   body: string|HTMLElement,
  *   wide?: boolean,
  *   confirmLabel?: string,
+ *   loadingLabel?: string,
  *   cancelLabel?: string,
  *   danger?: boolean,
  *   onConfirm?: () => void|Promise<void>,
@@ -59,8 +60,10 @@ export function openDialog(opts) {
     root.setAttribute('aria-modal', 'true');
 
     const dirtyCheck = opts.dirty || (() => false);
+    let busy = false;
 
     const close = (result) => {
+      if (busy && result !== 'force') return;
       if (dirtyCheck() && result !== 'force') {
         if (!window.confirm('Discard unsaved changes?')) return;
       }
@@ -130,14 +133,27 @@ export function openDialog(opts) {
     });
     cancelBtn.addEventListener('click', () => close('cancel'));
 
+    const confirmLabelText = confirmBtn.textContent || 'Save';
+
     confirmBtn.addEventListener('click', async () => {
       if (opts.onConfirm) {
+        if (busy) return;
+        busy = true;
         confirmBtn.disabled = true;
+        cancelBtn.disabled = true;
+        confirmBtn.classList.add('is-loading');
+        confirmBtn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span> ${
+          opts.loadingLabel || 'Please wait…'
+        }`;
         try {
           await opts.onConfirm();
           close('force');
         } catch (err) {
+          busy = false;
           confirmBtn.disabled = false;
+          cancelBtn.disabled = false;
+          confirmBtn.classList.remove('is-loading');
+          confirmBtn.textContent = confirmLabelText;
           throw err;
         }
       } else {

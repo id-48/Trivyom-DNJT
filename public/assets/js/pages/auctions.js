@@ -95,12 +95,14 @@ if (root) {
             <input type="file" name="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden />
           </div>
         </div>
+        <div data-import-status hidden></div>
       </form>
     `;
     const form = wrap.querySelector('form');
     const drop = wrap.querySelector('[data-dropzone]');
     const fileInput = drop.querySelector('input[type="file"]');
     const fileLabel = wrap.querySelector('[data-file-label]');
+    const importStatus = wrap.querySelector('[data-import-status]');
     let dirty = false;
 
     const showFile = (file) => {
@@ -144,6 +146,7 @@ if (root) {
       title: 'Add auction',
       body: wrap,
       confirmLabel: 'Import',
+      loadingLabel: 'Importing…',
       dirty: () => dirty,
       onConfirm: async () => {
         const fd = new FormData(form);
@@ -151,9 +154,21 @@ if (root) {
           toast('Auction number and XLSX file are required', 'error');
           throw new Error('validation');
         }
-        const res = await api('/api/auctions', { method: 'POST', body: fd });
-        toast(res.data?.message || 'Auction imported', 'success');
-        load();
+        if (importStatus) {
+          importStatus.hidden = false;
+          importStatus.innerHTML = `<div class="parse-loading"><span class="btn-spinner" aria-hidden="true"></span> Uploading &amp; importing lots…</div>`;
+        }
+        try {
+          const res = await api('/api/auctions', { method: 'POST', body: fd });
+          toast(res.data?.message || 'Auction imported', 'success');
+          load();
+        } catch (err) {
+          if (importStatus) {
+            importStatus.hidden = false;
+            importStatus.innerHTML = `<p class="text-danger">${escapeHtml(err.message || 'Import failed')}</p>`;
+          }
+          throw err;
+        }
       },
     });
   }
