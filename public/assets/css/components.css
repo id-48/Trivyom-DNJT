@@ -953,6 +953,71 @@
   gap: 12px;
 }
 
+.auction-group-list {
+  gap: 14px;
+}
+
+.auction-group {
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.auction-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.auction-group__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.auction-group__meta {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.auction-group__toggle {
+  flex-shrink: 0;
+  transition: transform 160ms ease;
+}
+
+.auction-group.is-open .auction-group__toggle {
+  transform: rotate(180deg);
+}
+
+.auction-group__body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 200ms ease;
+}
+
+.auction-group.is-open .auction-group__body {
+  grid-template-rows: 1fr;
+}
+
+.auction-group__invoices {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.auction-group .expand-card {
+  box-shadow: none;
+}
+
 .expand-card {
   position: relative;
   background: var(--card);

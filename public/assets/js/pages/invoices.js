@@ -52,8 +52,9 @@ if (root) {
         })}</div>`;
         paginationEl.innerHTML = '';
       } else {
-        listEl.className = 'expand-list';
-        listEl.innerHTML = rows.map((inv) => renderInvoiceCard(inv)).join('');
+        listEl.className = 'expand-list auction-group-list';
+        listEl.innerHTML = renderAuctionGroups(rows);
+        bindAuctionGroups(listEl);
         bindExpandRows(listEl);
         wireAmountInputs(listEl);
         renderPagination(paginationEl, {
@@ -72,7 +73,62 @@ if (root) {
     }
   }
 
-  /** Collapsed: Auction, Client, Bidcard, Receipts, Buyers premium, Charges, Surcharge */
+  function groupInvoicesByAuction(rows) {
+    /** @type {Map<string, typeof rows>} */
+    const map = new Map();
+    for (const inv of rows) {
+      const key = String(inv.auction_no ?? '');
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(inv);
+    }
+    return [...map.entries()];
+  }
+
+  function renderAuctionGroups(rows) {
+    return groupInvoicesByAuction(rows)
+      .map(([auctionNo, invoices]) => {
+        const paid = invoices.filter((i) => i.status === 'paid').length;
+        const unpaid = invoices.length - paid;
+        const lotCount = invoices.reduce((n, inv) => n + ((inv.items || []).length), 0);
+        return `<section class="auction-group" data-auction-group aria-expanded="false">
+          <header class="auction-group__head" data-auction-toggle>
+            <div class="auction-group__main">
+              <h3 class="auction-group__title">Auction #${escapeHtml(auctionNo)}</h3>
+              <p class="auction-group__meta">${invoices.length} invoice${invoices.length === 1 ? '' : 's'} · ${lotCount} lots${
+                paid ? ` · ${paid} paid` : ''
+              }${unpaid ? ` · ${unpaid} unpaid` : ''}</p>
+            </div>
+            <button type="button" class="btn btn-icon btn-outline auction-group__toggle" aria-label="Toggle invoices" data-no-expand>
+              <svg class="icon icon--sm"><use href="#icon-chevron-down"></use></svg>
+            </button>
+          </header>
+          <div class="auction-group__body">
+            <div class="auction-group__invoices">
+              ${invoices.map((inv) => renderInvoiceCard(inv)).join('')}
+            </div>
+          </div>
+        </section>`;
+      })
+      .join('');
+  }
+
+  function bindAuctionGroups(rootEl) {
+    rootEl.querySelectorAll('[data-auction-group]').forEach((group) => {
+      if (group.dataset.groupBound) return;
+      group.dataset.groupBound = '1';
+      const head = group.querySelector('[data-auction-toggle]');
+      const flip = (e) => {
+        if (e?.target?.closest?.('a, button, input, select, textarea, [data-no-expand]')) {
+          if (!e.target.closest('.auction-group__toggle')) return;
+        }
+        const open = group.classList.toggle('is-open');
+        group.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      head?.addEventListener('click', flip);
+    });
+  }
+
+  /** Invoice card inside an auction group */
   function renderInvoiceCard(inv) {
     const pdfUrl = `${baseUrl().replace(/\/$/, '')}/invoices/${inv.id}/pdf`;
     const items = inv.items || [];
@@ -87,10 +143,10 @@ if (root) {
       <div class="expand-card__summary">
         <div class="expand-card__main">
           <div class="expand-card__title-row">
-            <h3 class="expand-card__heading">Auction #${escapeHtml(String(inv.auction_no))}</h3>
+            <h3 class="expand-card__heading">${escapeHtml(inv.client_name || '—')}</h3>
             ${statusBadge(inv.status)}
           </div>
-          <p class="expand-card__sub">${escapeHtml(inv.client_name || '—')} · Bidcard ${escapeHtml(inv.bidcard_no || '—')} · ${items.length} lots</p>
+          <p class="expand-card__sub">Bidcard ${escapeHtml(inv.bidcard_no || '—')} · ${items.length} lots</p>
           <div class="expand-card__grid">
             <div class="expand-card__field"><div class="label">Receipts</div><div class="money">${formatMoney(inv.receipts_total)}</div></div>
             <div class="expand-card__field"><div class="label">Buyers premium</div><div class="money">${formatMoney(inv.buyers_premium_total)}</div></div>

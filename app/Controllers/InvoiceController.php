@@ -59,7 +59,7 @@ final class InvoiceController
                 FROM invoices i
                 JOIN auctions a ON a.id = i.auction_id
                 WHERE {$whereSql}
-                ORDER BY i.created_at DESC
+                ORDER BY a.auction_no DESC, i.created_at DESC
                 LIMIT {$perPage} OFFSET {$offset}";
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
