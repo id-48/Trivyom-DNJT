@@ -323,6 +323,22 @@ body.drawer-open {
   margin-bottom: 24px;
 }
 
+.page-header__lead {
+  min-width: 0;
+  flex: 1;
+}
+
+.page-header__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-header__title-row h1,
+.page-header__title-row h2 {
+  margin: 0;
+}
+
 .page-header__meta {
   margin-top: 6px;
   font-size: 0.9375rem;

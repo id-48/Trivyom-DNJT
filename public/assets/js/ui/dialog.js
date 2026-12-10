@@ -153,6 +153,19 @@ export function openDialog(opts) {
     // Focus title (not an input) so mobile keyboard does not open automatically
     const titleEl = root.querySelector('.dialog__title');
     titleEl?.focus?.({ preventScroll: true });
+
+    // iOS sometimes still focuses the first text field — pull focus back once
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (
+        active &&
+        root.contains(active) &&
+        (active.matches('input, textarea, select') || active.closest?.('.search-select__search'))
+      ) {
+        active.blur?.();
+        titleEl?.focus?.({ preventScroll: true });
+      }
+    });
   });
 }
 

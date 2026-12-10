@@ -325,7 +325,7 @@ final class InvoiceController
             $carrier = is_string($carrier) ? strtoupper(trim($carrier)) : '';
             $tracking = is_string($tracking) ? trim($tracking) : '';
             if (!in_array($carrier, ['UPS', 'USPS'], true) || $tracking === '') {
-                Response::json(false, null, 'Carrier and tracking number are required for Dispatched', null, 422);
+                Response::json(false, null, 'Courier and tracking number are required for Dispatched (use Delivery)', null, 422);
                 return;
             }
             if (empty($item['dispatched_at']) || ($item['fulfillment_state'] ?? '') !== LotState::DISPATCHED) {

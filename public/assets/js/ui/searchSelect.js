@@ -54,6 +54,7 @@ export function createSearchSelect(mount, config) {
   let debounce = null;
 
   valueEl.textContent = config.placeholder || 'Select…';
+  searchInput.tabIndex = -1;
 
   function setSelected(opt) {
     selected = opt;
@@ -121,6 +122,7 @@ export function createSearchSelect(mount, config) {
     }
     trigger.setAttribute('aria-expanded', 'true');
     highlight = -1;
+    searchInput.tabIndex = 0;
     load(searchInput.value);
     // Avoid auto keyboard jump on sheet open; user taps search when needed
     if (!MOBILE()) searchInput.focus();
@@ -130,6 +132,8 @@ export function createSearchSelect(mount, config) {
     root.classList.remove('is-open', 'is-sheet');
     trigger.setAttribute('aria-expanded', 'false');
     searchInput.value = '';
+    searchInput.tabIndex = -1;
+    searchInput.blur();
     highlight = -1;
     if (sheetLocked) {
       unlockBodyScroll();

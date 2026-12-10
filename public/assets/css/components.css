@@ -240,6 +240,16 @@
   margin-bottom: 16px;
 }
 
+/* Author CSS display overrides UA [hidden] — force hide */
+[hidden],
+.field[hidden],
+.field-stack[hidden],
+[data-buy-amount][hidden],
+[data-dispatch-fields][hidden],
+[data-custom][hidden] {
+  display: none !important;
+}
+
 .field:last-child {
   margin-bottom: 0;
 }
@@ -1363,6 +1373,10 @@
   align-items: center;
 }
 
+.filter-bar--chips {
+  align-items: flex-start;
+}
+
 .filter-bar .input {
   flex: 1;
   min-width: 200px;
@@ -1371,11 +1385,21 @@
 
 .chip-filter {
   display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  flex: 0 0 auto;
+  align-self: flex-start;
   border-radius: var(--radius-pill);
   padding: 4px;
   background: var(--bg-2);
   border: 1px solid var(--card-line);
   gap: 4px;
+}
+
+.chip-filter--wrap {
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
 }
 
 .chip-filter__btn {
@@ -1532,9 +1556,18 @@
     align-items: stretch;
   }
 
+  .filter-bar--chips {
+    align-items: flex-start;
+  }
+
   .filter-bar .input {
     max-width: 100%;
     min-height: 40px;
+  }
+
+  .chip-filter {
+    width: max-content;
+    max-width: 100%;
   }
 
   .page-header h1 {

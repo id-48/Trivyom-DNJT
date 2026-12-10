@@ -21,6 +21,8 @@ declare(strict_types=1);
 <section data-page="invoices">
     <div class="filter-bar">
         <input class="input" type="search" data-search placeholder="Search client, bidcard, auction…" autocomplete="off">
+    </div>
+    <div class="filter-bar filter-bar--chips">
         <div class="chip-filter" role="group" aria-label="Status filter">
             <button type="button" class="chip-filter__btn is-active" data-status-filter="">All</button>
             <button type="button" class="chip-filter__btn" data-status-filter="paid">Paid</button>

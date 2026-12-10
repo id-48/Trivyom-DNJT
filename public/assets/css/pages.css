@@ -143,25 +143,63 @@
   flex: 1;
 }
 
-.state-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin-top: 10px;
-}
-
-.state-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--ink-2);
-}
-
 .field-stack {
   display: grid;
   gap: 12px;
   margin-top: 4px;
+}
+
+.delivery-list {
+  display: grid;
+  gap: 12px;
+}
+
+.delivery-card {
+  padding: 16px 18px;
+}
+
+.delivery-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.delivery-card__lot {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.delivery-card__title {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.delivery-card__meta {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.delivery-card__track {
+  display: inline-flex;
+  margin-top: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.delivery-card__actions {
+  margin-top: 14px;
+}
+
+.date-filter-sheet .chip-filter {
+  margin-bottom: 16px;
 }
 
 .field--inline {

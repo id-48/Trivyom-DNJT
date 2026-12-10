@@ -5,7 +5,7 @@ import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '.
 import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
-import { LOT_STATES, normalizeState, stateChip, stateMeta, stateSelectOptions } from '../lotState.js';
+import { normalizeState, stateChip, stateMeta, stateSelectOptions } from '../lotState.js';
 import { startBarcodeScanner } from '../ui/barcodeScan.js';
 
 /* cache-bust: ordered default + html5 scanner 2026-12-10 */
@@ -164,37 +164,20 @@ if (root) {
     if (!wrap) return;
     const select = wrap.querySelector('select');
     const dot = wrap.querySelector('[data-state-dot]');
-    const trackBlock = rootEl.querySelector('[data-dispatch-fields]');
     const buyBlock = rootEl.querySelector('[data-buy-amount]');
     const sync = () => {
       const meta = stateMeta(select.value);
       if (dot) dot.style.background = meta.color;
-      if (trackBlock) trackBlock.hidden = select.value !== 'dispatched';
       if (buyBlock) buyBlock.hidden = select.value !== 'buy';
     };
     select?.addEventListener('change', sync);
     sync();
   }
 
-  function stateFieldHtml(selected, { withDispatchFields = false, buyAmount = '' } = {}) {
+  function stateFieldHtml(selected, { buyAmount = '' } = {}) {
     const cur = stateMeta(selected || 'ordered');
-    const dispatchFields = withDispatchFields
-      ? `<div class="field-stack" data-dispatch-fields hidden>
-          <div class="field">
-            <label class="field__label">Carrier *</label>
-            <select class="select" name="tracking_carrier">
-              <option value="">Select…</option>
-              <option value="UPS">UPS</option>
-              <option value="USPS">USPS</option>
-            </select>
-          </div>
-          <div class="field">
-            <label class="field__label">Tracking number *</label>
-            <input class="input" name="tracking_number" autocomplete="off" placeholder="Tracking number" />
-          </div>
-        </div>`
-      : '';
-    const buyField = `<div class="field" data-buy-amount hidden>
+    const isBuy = normalizeState(selected) === 'buy';
+    const buyField = `<div class="field" data-buy-amount ${isBuy ? '' : 'hidden'}>
         <label class="field__label">Amount</label>
         <input class="input" name="company_price" inputmode="decimal" autocomplete="off"
           value="${escapeHtml(buyAmount)}" placeholder="0.00" />
@@ -205,13 +188,15 @@ if (root) {
         <span class="state-chip__dot" data-state-dot style="background:${cur.color}"></span>
         <select class="select" name="fulfillment_state">${stateSelectOptions(selected || 'ordered')}</select>
       </div>
-      <div class="state-legend">
-        ${LOT_STATES.map(
-          (s) =>
-            `<span class="state-legend__item"><span class="state-chip__dot" style="background:${s.color}"></span>${escapeHtml(s.label)}</span>`
-        ).join('')}
-      </div>
-    </div>${buyField}${dispatchFields}`;
+    </div>${buyField}`;
+  }
+
+  function assertDispatchAllowed(fulfillment, item) {
+    if (fulfillment !== 'dispatched') return true;
+    const hasTrack = String(item?.tracking_number || '').trim() !== '';
+    if (hasTrack) return true;
+    toast('Courier / tracking Delivery tab se set karo', 'warn');
+    return false;
   }
 
   function wireAmountInputs(scope) {
@@ -299,7 +284,6 @@ if (root) {
         <div data-company-select></div>
       </div>
       ${stateFieldHtml(item.fulfillment_state || 'ordered', {
-        withDispatchFields: true,
         buyAmount: item.company_price != null ? String(item.company_price) : '',
       })}
       <div class="field"><label class="field__label">Notes</label>
@@ -319,6 +303,12 @@ if (root) {
     companySelect.load('').catch(() => {});
     wireStateSelect(form);
 
+    // Keep keyboard closed until user taps a field
+    searchInput?.blur?.();
+    form.querySelectorAll('input, textarea, select').forEach((el) => {
+      if (el instanceof HTMLElement) el.setAttribute('data-no-autofocus', '1');
+    });
+
     await openDialog({
       title: `Edit lot ${item.lot_no}`,
       body: form,
@@ -327,6 +317,9 @@ if (root) {
         const notes = String(fd.get('notes') || '').trim();
         const companyId = companySelect.getValue();
         const fulfillment_state = normalizeState(String(fd.get('fulfillment_state') || 'ordered'));
+        if (!assertDispatchAllowed(fulfillment_state, item)) {
+          throw new Error('validation');
+        }
         const payload = {
           company_id: companyId || null,
           notes: notes === '' ? null : notes,
@@ -335,14 +328,6 @@ if (root) {
         if (fulfillment_state === 'buy') {
           const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
           payload.company_price = price === '' ? null : price;
-        }
-        if (fulfillment_state === 'dispatched') {
-          payload.tracking_carrier = String(fd.get('tracking_carrier') || '').trim();
-          payload.tracking_number = String(fd.get('tracking_number') || '').trim();
-          if (!payload.tracking_carrier || !payload.tracking_number) {
-            toast('Carrier and tracking required for Dispatched', 'error');
-            throw new Error('validation');
-          }
         }
         await api(`/api/invoice-items/${itemId}`, {
           method: 'PATCH',
@@ -362,7 +347,6 @@ if (root) {
         Cert ${escapeHtml(item.certificate_number || '—')} · Auction #${escapeHtml(String(item.auction_no || ''))}
       </p>
       ${stateFieldHtml(item.fulfillment_state || 'ordered', {
-        withDispatchFields: true,
         buyAmount: item.company_price != null ? String(item.company_price) : '',
       })}
     `;
@@ -374,18 +358,13 @@ if (root) {
       onConfirm: async () => {
         const fd = new FormData(form);
         const fulfillment_state = normalizeState(String(fd.get('fulfillment_state') || 'ordered'));
+        if (!assertDispatchAllowed(fulfillment_state, item)) {
+          throw new Error('validation');
+        }
         const payload = { fulfillment_state };
         if (fulfillment_state === 'buy') {
           const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
           payload.company_price = price === '' ? null : price;
-        }
-        if (fulfillment_state === 'dispatched') {
-          payload.tracking_carrier = String(fd.get('tracking_carrier') || '').trim();
-          payload.tracking_number = String(fd.get('tracking_number') || '').trim();
-          if (!payload.tracking_carrier || !payload.tracking_number) {
-            toast('Carrier and tracking required for Dispatched', 'error');
-            throw new Error('validation');
-          }
         }
         await api(`/api/invoice-items/${item.id}`, {
           method: 'PATCH',

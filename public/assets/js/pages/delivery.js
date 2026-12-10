@@ -1,16 +1,18 @@
 import { api, escapeHtml } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog } from '../ui/dialog.js';
-import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
+import { openDateFilterSheet } from '../ui/dateFilterSheet.js';
+import { renderPagination, readPaginationFromUrl } from '../ui/pager.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 import { formatIst, stateChip, trackingUrl } from '../lotState.js';
 
 const root = document.querySelector('[data-page="delivery"]');
 if (root) {
-  const tableBody = root.querySelector('[data-table-body]');
+  const listEl = root.querySelector('[data-delivery-list]');
   const paginationEl = root.querySelector('[data-pagination]');
-  const dateInput = root.querySelector('[data-date]');
   const tabBtns = root.querySelectorAll('[data-tab]');
+  const filterBtn = document.querySelector('[data-date-filter]');
+  const filterLabel = document.querySelector('[data-filter-label]');
 
   let state = {
     ...readPaginationFromUrl(),
@@ -21,7 +23,12 @@ if (root) {
   tabBtns.forEach((btn) => {
     btn.classList.toggle('is-active', btn.getAttribute('data-tab') === state.tab);
   });
-  if (state.date && dateInput) dateInput.value = state.date;
+
+  function syncFilterLabel() {
+    if (!filterLabel) return;
+    filterLabel.textContent = state.date ? `· ${state.date}` : '';
+  }
+  syncFilterLabel();
 
   async function load() {
     const u = new URL(window.location.href);
@@ -32,7 +39,7 @@ if (root) {
     else u.searchParams.delete('date');
     window.history.replaceState({}, '', u);
 
-    tableBody.innerHTML = `<tr><td colspan="8"><div class="skeleton skeleton-row"></div></td></tr>`;
+    listEl.innerHTML = '<div class="skeleton skeleton-row"></div>'.repeat(2);
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -47,37 +54,53 @@ if (root) {
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} lots`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="8">${emptyStateHtml({
+        listEl.innerHTML = `<div class="card">${emptyStateHtml({
           icon: 'truck',
           title: 'No delivery lots',
           text: 'Lots marked Ready for ship will appear here.',
-        })}</td></tr>`;
+        })}</div>`;
       } else {
-        tableBody.innerHTML = rows
+        listEl.innerHTML = rows
           .map((row) => {
             const url = row.tracking_url || trackingUrl(row.tracking_carrier, row.tracking_number);
             const trackHtml =
               url && row.tracking_number
-                ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(row.tracking_carrier || '')} ${escapeHtml(row.tracking_number)}</a>`
-                : '—';
+                ? `<a class="delivery-card__track" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                    row.tracking_carrier || 'Track'
+                  )} · ${escapeHtml(row.tracking_number)}</a>`
+                : '';
             const canDispatch = row.fulfillment_state === 'ready_for_ship';
-            return `<tr>
-              <td data-label="Lot"><strong>${escapeHtml(String(row.lot_no))}</strong>
-                <div class="text-sm text-muted">${escapeHtml(row.title || '')}</div></td>
-              <td data-label="Auction">#${escapeHtml(String(row.auction_no))} · ${escapeHtml(row.bidcard_no || '')}</td>
-              <td data-label="Client">${escapeHtml(row.client_name || '—')}</td>
-              <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(row.company_name || '—')}</span></td>
-              <td data-label="State">${stateChip(row.fulfillment_state)}</td>
-              <td data-label="Tracking">${trackHtml}</td>
-              <td data-label="Dispatched">${formatIst(row.dispatched_at)}</td>
-              <td data-label="">
-                ${
-                  canDispatch
-                    ? `<button type="button" class="btn btn-outline" data-dispatch="${row.id}">Dispatch</button>`
-                    : ''
-                }
-              </td>
-            </tr>`;
+            const title = String(row.title || '').trim();
+            return `<article class="delivery-card card">
+              <div class="delivery-card__head">
+                <div>
+                  <strong class="delivery-card__lot">Lot ${escapeHtml(String(row.lot_no))}</strong>
+                  ${title ? `<p class="delivery-card__title">${escapeHtml(title)}</p>` : ''}
+                </div>
+                ${stateChip(row.fulfillment_state)}
+              </div>
+              <p class="delivery-card__meta">
+                Auction #${escapeHtml(String(row.auction_no))}
+                ${row.bidcard_no ? ` · Bidcard ${escapeHtml(row.bidcard_no)}` : ''}
+                · ${escapeHtml(row.client_name || '—')}
+              </p>
+              <p class="delivery-card__meta">
+                <span class="chip chip--company">${escapeHtml(row.company_name || '—')}</span>
+              </p>
+              ${trackHtml}
+              ${
+                row.dispatched_at
+                  ? `<p class="delivery-card__meta">Dispatched ${escapeHtml(formatIst(row.dispatched_at))}</p>`
+                  : ''
+              }
+              ${
+                canDispatch
+                  ? `<div class="delivery-card__actions">
+                      <button type="button" class="btn btn-primary" data-dispatch="${row.id}">Dispatch</button>
+                    </div>`
+                  : ''
+              }
+            </article>`;
           })
           .join('');
       }
@@ -101,7 +124,7 @@ if (root) {
     const form = document.createElement('form');
     form.innerHTML = `
       <div class="field">
-        <label class="field__label">Carrier *</label>
+        <label class="field__label">Courier *</label>
         <select class="select" name="tracking_carrier" required>
           <option value="">Select…</option>
           <option value="UPS">UPS</option>
@@ -122,7 +145,7 @@ if (root) {
         const carrier = String(fd.get('tracking_carrier') || '').trim();
         const tracking = String(fd.get('tracking_number') || '').trim();
         if (!carrier || !tracking) {
-          toast('Carrier and tracking number required', 'error');
+          toast('Courier and tracking number required', 'error');
           throw new Error('validation');
         }
         await api(`/api/invoice-items/${itemId}`, {
@@ -148,13 +171,20 @@ if (root) {
     });
   });
 
-  dateInput?.addEventListener('change', () => {
-    state.date = dateInput.value || '';
+  filterBtn?.addEventListener('click', async () => {
+    const picked = await openDateFilterSheet({
+      mode: 'single',
+      title: 'Filter by date',
+      date: state.date,
+    });
+    if (!picked) return;
+    state.date = picked.date || '';
     state.page = 1;
+    syncFilterLabel();
     load();
   });
 
-  tableBody.addEventListener('click', (e) => {
+  listEl.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-dispatch]');
     if (!btn) return;
     openDispatch(btn.getAttribute('data-dispatch'));
