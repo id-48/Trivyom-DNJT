@@ -63,6 +63,45 @@ final class AuctionImportTest extends TestCase
         $pdo->prepare('DELETE FROM auctions WHERE id = ?')->execute([$result['auction_id']]);
     }
 
+    public function testImportsFinalSheetOnlyWithCompanies(): void
+    {
+        $pdo = Db::pdo();
+        $auctionNo = 870000 + random_int(1, 9999);
+        $pdo->prepare('DELETE FROM auctions WHERE auction_no = ?')->execute([$auctionNo]);
+
+        $path = sys_get_temp_dir() . '/auction_final_only_' . bin2hex(random_bytes(4)) . '.xlsx';
+        $this->writeFinalOnlyWorkbook($path);
+
+        try {
+            $result = (new AuctionImportService())->import($auctionNo, [
+                'name' => 'HiBid Final sheet.xlsx',
+                'tmp_name' => $path,
+                'error' => UPLOAD_ERR_OK,
+                'size' => filesize($path),
+            ]);
+
+            $this->assertSame(4, $result['total_lots']);
+            $this->assertGreaterThanOrEqual(1, $result['companies_new']);
+
+            $stmt = $pdo->prepare(
+                'SELECT lot_no, title, final_title, company_id, price_base, certificate_number
+                 FROM auction_lots WHERE auction_id = ? ORDER BY lot_no'
+            );
+            $stmt->execute([$result['auction_id']]);
+            $lots = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            $this->assertCount(4, $lots);
+            $this->assertNotNull($lots[0]['company_id']);
+            $this->assertSame('Final title 1', $lots[0]['title']);
+            $this->assertSame('Final title 1', $lots[0]['final_title']);
+            $this->assertSame('81.00', $lots[0]['price_base']);
+            $this->assertSame('CERT1', $lots[0]['certificate_number']);
+
+            $pdo->prepare('DELETE FROM auctions WHERE id = ?')->execute([$result['auction_id']]);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function testImportsLeadWorkbookWithoutCompany(): void
     {
         $pdo = Db::pdo();
@@ -97,6 +136,37 @@ final class AuctionImportTest extends TestCase
         } finally {
             @unlink($leadPath);
         }
+    }
+
+    private function writeFinalOnlyWorkbook(string $path): void
+    {
+        $ss = new Spreadsheet();
+        $sheet = $ss->getActiveSheet();
+        $sheet->setTitle('HiBid Final sheet');
+        $headers = [
+            'Lot', 'Title', 'Description', 'Price', 'Price Base', 'Price / carat',
+            'Img URL', 'Video URL', 'Supplier Name', 'Stock Number', 'Certificate Number',
+            'Certificate URL', 'Vendor Phone',
+        ];
+        $sheet->fromArray($headers, null, 'A1');
+        for ($i = 1; $i <= 4; $i++) {
+            $sheet->fromArray([
+                $i,
+                "Final title $i",
+                "Desc $i",
+                100 + $i,
+                80 + $i,
+                10,
+                'https://example.com/img.jpg',
+                'https://example.com/v',
+                $i <= 2 ? 'Supplier Final A' : 'Supplier Final B',
+                "ST-$i",
+                "CERT$i",
+                'https://example.com/c',
+                '555-0100',
+            ], null, 'A' . ($i + 1));
+        }
+        (new Xlsx($ss))->save($path);
     }
 
     private function writeLeadWorkbook(string $path): void

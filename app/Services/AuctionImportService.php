@@ -40,8 +40,21 @@ final class AuctionImportService
             $reader->setReadDataOnly(true);
             $spreadsheet = $reader->load($destAbs);
 
-            if ($this->hasSheet($spreadsheet, 'HiBid Final sheet') && $this->hasSheet($spreadsheet, 'Upload Auction')) {
-                $result = $this->importClassic($pdo, $auctionNo, $originalName, $destRel, $spreadsheet);
+            $hasUpload = $this->hasSheet($spreadsheet, 'Upload Auction');
+            $finalSheet = $this->findFinalSheet($spreadsheet);
+
+            if ($finalSheet !== null && $hasUpload) {
+                $result = $this->importClassic(
+                    $pdo,
+                    $auctionNo,
+                    $originalName,
+                    $destRel,
+                    $finalSheet,
+                    $this->findSheet($spreadsheet, 'Upload Auction')
+                );
+            } elseif ($finalSheet !== null) {
+                // Standalone "HiBid Final sheet.xlsx" (no Upload Auction sheet)
+                $result = $this->importFinalOnly($pdo, $auctionNo, $originalName, $destRel, $finalSheet);
             } else {
                 $result = $this->importLeadWorkbook($pdo, $auctionNo, $originalName, $destRel, $spreadsheet);
             }
@@ -66,11 +79,9 @@ final class AuctionImportService
         int $auctionNo,
         string $originalName,
         string $destRel,
-        Spreadsheet $spreadsheet
+        Worksheet $finalSheet,
+        Worksheet $uploadSheet
     ): array {
-        $finalSheet = $this->findSheet($spreadsheet, 'HiBid Final sheet');
-        $uploadSheet = $this->findSheet($spreadsheet, 'Upload Auction');
-
         $finalRows = $this->sheetToAssoc($finalSheet);
         $uploadRows = $this->sheetToAssoc($uploadSheet);
 
@@ -99,56 +110,118 @@ final class AuctionImportService
         $companiesNew = 0;
         $insLot = $this->prepareLotInsert($pdo);
 
-        foreach ($merged as $lotNo => $parts) {
-            $f = $parts['final'] ?? [];
-            $u = $parts['upload'] ?? [];
+            foreach ($merged as $lotNo => $parts) {
+                $f = $parts['final'] ?? [];
+                $u = $parts['upload'] ?? [];
 
-            $supplier = $this->str($this->cell($f, 'Supplier Name'));
-            $vendorPhone = $this->str($this->cell($f, 'Vendor Phone'));
-            $companyId = null;
-            if ($supplier !== null) {
-                $key = mb_strtolower($supplier);
-                if (!isset($companyCache[$key])) {
-                    $c = $pdo->prepare('INSERT INTO companies (name, phone) VALUES (?, ?)');
-                    $c->execute([$supplier, $vendorPhone]);
-                    $companyCache[$key] = (int) $pdo->lastInsertId();
-                    $companiesNew++;
-                } else {
-                    if ($vendorPhone !== null) {
-                        $pdo->prepare('UPDATE companies SET phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE id = ?')
-                            ->execute([$vendorPhone, $companyCache[$key]]);
-                    }
-                }
-                $companyId = $companyCache[$key];
+                $vendorPhone = $this->str($this->cell($f, 'Vendor Phone'));
+                [$companyId, $companiesNew] = $this->resolveCompany(
+                    $pdo,
+                    $companyCache,
+                    $companiesNew,
+                    $this->str($this->cell($f, 'Supplier Name')),
+                    $vendorPhone
+                );
+
+                $desc = $this->str($this->cell($u, 'Description')) ?? $this->str($this->cell($f, 'Description'));
+                $video = $this->str($this->cell($u, 'Video URL', 'Youtube Link'))
+                    ?? $this->str($this->cell($f, 'Video URL', 'Youtube Link'));
+                $uploadTitle = $this->str($this->cell($u, 'Title', 'Lead'));
+                $finalTitle = $this->str($this->cell($f, 'Title', 'Lead'));
+
+                $insLot->execute([
+                    $auctionId,
+                    (int) $lotNo,
+                    $companyId,
+                    $uploadTitle,
+                    $finalTitle,
+                    $desc,
+                    $video,
+                    $this->str($this->cell($u, 'Code')),
+                    $this->decimal($this->cell($u, 'Retail value', 'Retail Value')),
+                    $this->decimal($this->cell($u, 'Appraised value', 'Appraised Value')),
+                    $this->decimal($this->cell($u, 'Start bid', 'Start Bid')),
+                    $this->decimal($this->cell($u, 'Min Est each', 'Min Est Each')),
+                    $this->decimal($this->cell($u, 'Max Est each', 'Max Est Each')),
+                    $this->decimal($this->cell($f, 'Price')),
+                    $this->decimal($this->cell($f, 'Price Base')),
+                    $this->decimal($this->cell($f, 'Price / carat')),
+                    $this->str($this->cell($f, 'Img URL')),
+                    $this->str($this->cell($f, 'Stock Number')),
+                    $this->str($this->cell($f, 'Certificate Number')),
+                    $this->str($this->cell($f, 'Certificate URL', 'Certificate Access Link')),
+                    $vendorPhone,
+                ]);
             }
 
-            $desc = $this->str($this->cell($u, 'Description')) ?? $this->str($this->cell($f, 'Description'));
-            $video = $this->str($this->cell($u, 'Video URL', 'Youtube Link'))
-                ?? $this->str($this->cell($f, 'Video URL', 'Youtube Link'));
-            $uploadTitle = $this->str($this->cell($u, 'Title', 'Lead'));
-            $finalTitle = $this->str($this->cell($f, 'Title', 'Lead'));
+        Db::commit();
 
+        return [
+            'auction_id' => $auctionId,
+            'total_lots' => count($merged),
+            'companies_total' => count($companyCache),
+            'companies_new' => $companiesNew,
+            'warnings' => $warnings,
+        ];
+    }
+
+    /**
+     * Standalone HiBid Final sheet workbook (no Upload Auction).
+     * Title → title/final_title, Supplier Name → company, price fields from Final.
+     *
+     * @return array{auction_id:int,total_lots:int,companies_total:int,companies_new:int,warnings:list<string>}
+     */
+    private function importFinalOnly(
+        PDO $pdo,
+        int $auctionNo,
+        string $originalName,
+        string $destRel,
+        Worksheet $finalSheet
+    ): array {
+        $rows = $this->sheetToAssoc($finalSheet);
+        if ($rows === []) {
+            throw new \InvalidArgumentException('No lots found in HiBid Final sheet');
+        }
+
+        $warnings = ['Imported Final sheet only (no Upload Auction) — retail/start bid fields empty'];
+        Db::begin();
+        $auctionId = $this->insertAuction($pdo, $auctionNo, $originalName, $destRel, count($rows));
+        $companyCache = $this->loadCompanyCache($pdo);
+        $companiesNew = 0;
+        $insLot = $this->prepareLotInsert($pdo);
+
+        foreach ($rows as $lotNo => $row) {
+            $vendorPhone = $this->str($this->cell($row, 'Vendor Phone'));
+            [$companyId, $companiesNew] = $this->resolveCompany(
+                $pdo,
+                $companyCache,
+                $companiesNew,
+                $this->str($this->cell($row, 'Supplier Name')),
+                $vendorPhone
+            );
+
+            $title = $this->str($this->cell($row, 'Title', 'Lead'));
             $insLot->execute([
                 $auctionId,
                 (int) $lotNo,
                 $companyId,
-                $uploadTitle,
-                $finalTitle,
-                $desc,
-                $video,
-                $this->str($this->cell($u, 'Code')),
-                $this->decimal($this->cell($u, 'Retail value', 'Retail Value')),
-                $this->decimal($this->cell($u, 'Appraised value', 'Appraised Value')),
-                $this->decimal($this->cell($u, 'Start bid', 'Start Bid')),
-                $this->decimal($this->cell($u, 'Min Est each', 'Min Est Each')),
-                $this->decimal($this->cell($u, 'Max Est each', 'Max Est Each')),
-                $this->decimal($this->cell($f, 'Price')),
-                $this->decimal($this->cell($f, 'Price Base')),
-                $this->decimal($this->cell($f, 'Price / carat')),
-                $this->str($this->cell($f, 'Img URL')),
-                $this->str($this->cell($f, 'Stock Number')),
-                $this->str($this->cell($f, 'Certificate Number')),
-                $this->str($this->cell($f, 'Certificate URL', 'Certificate Access Link')),
+                $title,
+                $title,
+                $this->str($this->cell($row, 'Description')),
+                $this->str($this->cell($row, 'Video URL', 'Youtube Link', 'YouTube Link')),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                $this->decimal($this->cell($row, 'Price')),
+                $this->decimal($this->cell($row, 'Price Base')),
+                $this->decimal($this->cell($row, 'Price / carat')),
+                $this->str($this->cell($row, 'Img URL', 'Image URL')),
+                $this->str($this->cell($row, 'Stock Number')),
+                $this->str($this->cell($row, 'Certificate Number')),
+                $this->str($this->cell($row, 'Certificate URL', 'Certificate Access Link')),
                 $vendorPhone,
             ]);
         }
@@ -157,7 +230,7 @@ final class AuctionImportService
 
         return [
             'auction_id' => $auctionId,
-            'total_lots' => count($merged),
+            'total_lots' => count($rows),
             'companies_total' => count($companyCache),
             'companies_new' => $companiesNew,
             'warnings' => $warnings,
@@ -273,7 +346,43 @@ final class AuctionImportService
         throw new \InvalidArgumentException("Sheet '{$wanted}' not found");
     }
 
-    /** Prefer a sheet that has Lot + Lead (or Title). */
+    /**
+     * Find HiBid Final sheet by name or by Final-style headers
+     * (Lot + Supplier Name / Price Base).
+     */
+    private function findFinalSheet(Spreadsheet $spreadsheet): ?Worksheet
+    {
+        foreach (['HiBid Final sheet', 'Final sheet', 'Hibid Final sheet'] as $name) {
+            try {
+                $sheet = $this->findSheet($spreadsheet, $name);
+                $headers = $this->headerMap($sheet);
+                if (isset($headers['lot'])) {
+                    return $sheet;
+                }
+            } catch (\InvalidArgumentException) {
+                // try next / header scan
+            }
+        }
+
+        foreach ($spreadsheet->getWorksheetIterator() as $sheet) {
+            $headers = $this->headerMap($sheet);
+            if (!isset($headers['lot'])) {
+                continue;
+            }
+            // Final sheet markers (not diamond Lead workbook)
+            if (
+                isset($headers['supplier name'])
+                || isset($headers['price base'])
+                || (isset($headers['price']) && isset($headers['certificate number']) && !isset($headers['lead']))
+            ) {
+                return $sheet;
+            }
+        }
+
+        return null;
+    }
+
+    /** Prefer a sheet that has Lot + Lead (diamond) or Title. */
     private function findLeadSheet(Spreadsheet $spreadsheet): Worksheet
     {
         $best = null;
@@ -282,17 +391,46 @@ final class AuctionImportService
             if (!isset($headers['lot'])) {
                 continue;
             }
-            if (isset($headers['lead']) || isset($headers['title'])) {
+            if (isset($headers['lead'])) {
                 return $sheet;
             }
-            $best ??= $sheet;
+            if (isset($headers['title']) && !isset($headers['supplier name'])) {
+                $best ??= $sheet;
+            }
         }
         if ($best !== null) {
             return $best;
         }
         throw new \InvalidArgumentException(
-            "Unsupported workbook. Need classic HiBid sheets, or a sheet with Lot + Lead columns."
+            "Unsupported workbook. Need HiBid Final sheet, classic HiBid sheets, or Lot + Lead columns."
         );
+    }
+
+    /**
+     * @param array<string, int> $companyCache
+     * @return array{0:?int,1:int} [companyId, companiesNew]
+     */
+    private function resolveCompany(
+        PDO $pdo,
+        array &$companyCache,
+        int $companiesNew,
+        ?string $supplier,
+        ?string $vendorPhone
+    ): array {
+        if ($supplier === null) {
+            return [null, $companiesNew];
+        }
+        $key = mb_strtolower($supplier);
+        if (!isset($companyCache[$key])) {
+            $c = $pdo->prepare('INSERT INTO companies (name, phone) VALUES (?, ?)');
+            $c->execute([$supplier, $vendorPhone]);
+            $companyCache[$key] = (int) $pdo->lastInsertId();
+            $companiesNew++;
+        } elseif ($vendorPhone !== null) {
+            $pdo->prepare('UPDATE companies SET phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE id = ?')
+                ->execute([$vendorPhone, $companyCache[$key]]);
+        }
+        return [$companyCache[$key], $companiesNew];
     }
 
     /** @return array<string, int> lowercase header → column index */
