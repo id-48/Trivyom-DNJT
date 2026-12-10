@@ -100,7 +100,7 @@ CREATE TABLE invoice_items (
   company_price DECIMAL(12,2) NULL,
   price_currency ENUM('USD','INR') NOT NULL DEFAULT 'USD',
   payment_status ENUM('unpaid','paid') NOT NULL DEFAULT 'unpaid',
-  fulfillment_state VARCHAR(40) NOT NULL DEFAULT 'hold',
+  fulfillment_state VARCHAR(40) NOT NULL DEFAULT 'ordered',
   tracking_carrier VARCHAR(10) NULL,
   tracking_number VARCHAR(120) NULL,
   dispatched_at DATETIME NULL,

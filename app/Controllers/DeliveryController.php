@@ -77,7 +77,7 @@ final class DeliveryController
             $row['tracking_url'] = ($carrier !== '' && $num !== '')
                 ? LotState::trackingUrl($carrier, $num)
                 : null;
-            $row['state_label'] = LotState::label((string) ($row['fulfillment_state'] ?? LotState::HOLD));
+            $row['state_label'] = LotState::label((string) ($row['fulfillment_state'] ?? LotState::ORDERED));
         }
         unset($row);
 

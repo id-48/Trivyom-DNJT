@@ -189,6 +189,18 @@
   background: var(--bg);
   padding: 12px;
   text-align: center;
+  overflow: hidden;
+}
+
+.barcode-scan__reader {
+  width: 100%;
+  min-height: 220px;
+}
+
+.barcode-scan__reader video {
+  width: 100% !important;
+  border-radius: 10px;
+  object-fit: cover;
 }
 
 .barcode-scan__video {
@@ -197,6 +209,10 @@
   border-radius: 10px;
   background: #0f172a;
   object-fit: cover;
+}
+
+.input--amount[hidden] {
+  display: none !important;
 }
 
 .kit-section {

@@ -5,9 +5,10 @@ import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '.
 import { bindExpandRows } from '../ui/expandRow.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
-import { LOT_STATES, stateChip, stateMeta, stateSelectOptions } from '../lotState.js';
+import { LOT_STATES, normalizeState, stateChip, stateMeta, stateSelectOptions } from '../lotState.js';
+import { startBarcodeScanner } from '../ui/barcodeScan.js';
 
-/* cache-bust: lot state + barcode 2026-12-10 */
+/* cache-bust: ordered default + html5 scanner 2026-12-10 */
 const root = document.querySelector('[data-page="invoices"]');
 if (root) {
   const listEl = root.querySelector('[data-invoice-list]');
@@ -134,8 +135,9 @@ if (root) {
       item.company_price !== null && item.company_price !== undefined && String(item.company_price) !== ''
         ? String(item.company_price)
         : '';
-    const fulfillment = item.fulfillment_state || 'hold';
-    return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}">
+    const fulfillment = normalizeState(item.fulfillment_state);
+    const showAmount = fulfillment === 'buy';
+    return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}" data-state="${fulfillment}">
       <div class="variant-lot__start">
         <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
         <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
@@ -144,7 +146,8 @@ if (root) {
         ${notes}
         <input class="input input--amount" type="text" inputmode="decimal" autocomplete="off"
           data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
-          placeholder="0.00" data-no-expand aria-label="Amount" />
+          placeholder="0.00" data-no-expand aria-label="Amount"
+          ${showAmount ? '' : 'hidden'} />
       </div>
       <div class="variant-lot__end" data-no-expand>
         ${stateChip(fulfillment)}
@@ -162,17 +165,19 @@ if (root) {
     const select = wrap.querySelector('select');
     const dot = wrap.querySelector('[data-state-dot]');
     const trackBlock = rootEl.querySelector('[data-dispatch-fields]');
+    const buyBlock = rootEl.querySelector('[data-buy-amount]');
     const sync = () => {
       const meta = stateMeta(select.value);
       if (dot) dot.style.background = meta.color;
       if (trackBlock) trackBlock.hidden = select.value !== 'dispatched';
+      if (buyBlock) buyBlock.hidden = select.value !== 'buy';
     };
     select?.addEventListener('change', sync);
     sync();
   }
 
-  function stateFieldHtml(selected, { withDispatchFields = false } = {}) {
-    const cur = stateMeta(selected || 'hold');
+  function stateFieldHtml(selected, { withDispatchFields = false, buyAmount = '' } = {}) {
+    const cur = stateMeta(selected || 'ordered');
     const dispatchFields = withDispatchFields
       ? `<div class="field-stack" data-dispatch-fields hidden>
           <div class="field">
@@ -189,11 +194,16 @@ if (root) {
           </div>
         </div>`
       : '';
+    const buyField = `<div class="field" data-buy-amount hidden>
+        <label class="field__label">Amount</label>
+        <input class="input" name="company_price" inputmode="decimal" autocomplete="off"
+          value="${escapeHtml(buyAmount)}" placeholder="0.00" />
+      </div>`;
     return `<div class="field">
       <label class="field__label">State</label>
       <div class="state-select" data-state-select>
         <span class="state-chip__dot" data-state-dot style="background:${cur.color}"></span>
-        <select class="select" name="fulfillment_state">${stateSelectOptions(selected || 'hold')}</select>
+        <select class="select" name="fulfillment_state">${stateSelectOptions(selected || 'ordered')}</select>
       </div>
       <div class="state-legend">
         ${LOT_STATES.map(
@@ -201,7 +211,7 @@ if (root) {
             `<span class="state-legend__item"><span class="state-chip__dot" style="background:${s.color}"></span>${escapeHtml(s.label)}</span>`
         ).join('')}
       </div>
-    </div>${dispatchFields}`;
+    </div>${buyField}${dispatchFields}`;
   }
 
   function wireAmountInputs(scope) {
@@ -288,7 +298,10 @@ if (root) {
         <label class="field__label">Company</label>
         <div data-company-select></div>
       </div>
-      ${stateFieldHtml(item.fulfillment_state || 'hold', { withDispatchFields: true })}
+      ${stateFieldHtml(item.fulfillment_state || 'ordered', {
+        withDispatchFields: true,
+        buyAmount: item.company_price != null ? String(item.company_price) : '',
+      })}
       <div class="field"><label class="field__label">Notes</label>
         <textarea class="textarea" name="notes" placeholder="Shown as chip under product">${escapeHtml(item.notes || '')}</textarea></div>
     `;
@@ -313,12 +326,16 @@ if (root) {
         const fd = new FormData(form);
         const notes = String(fd.get('notes') || '').trim();
         const companyId = companySelect.getValue();
-        const fulfillment_state = String(fd.get('fulfillment_state') || 'hold');
+        const fulfillment_state = normalizeState(String(fd.get('fulfillment_state') || 'ordered'));
         const payload = {
           company_id: companyId || null,
           notes: notes === '' ? null : notes,
           fulfillment_state,
         };
+        if (fulfillment_state === 'buy') {
+          const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
+          payload.company_price = price === '' ? null : price;
+        }
         if (fulfillment_state === 'dispatched') {
           payload.tracking_carrier = String(fd.get('tracking_carrier') || '').trim();
           payload.tracking_number = String(fd.get('tracking_number') || '').trim();
@@ -344,7 +361,10 @@ if (root) {
         <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '—')}<br/>
         Cert ${escapeHtml(item.certificate_number || '—')} · Auction #${escapeHtml(String(item.auction_no || ''))}
       </p>
-      ${stateFieldHtml(item.fulfillment_state || 'hold', { withDispatchFields: true })}
+      ${stateFieldHtml(item.fulfillment_state || 'ordered', {
+        withDispatchFields: true,
+        buyAmount: item.company_price != null ? String(item.company_price) : '',
+      })}
     `;
     wireStateSelect(form);
     await openDialog({
@@ -353,8 +373,12 @@ if (root) {
       confirmLabel: 'Update',
       onConfirm: async () => {
         const fd = new FormData(form);
-        const fulfillment_state = String(fd.get('fulfillment_state') || 'hold');
+        const fulfillment_state = normalizeState(String(fd.get('fulfillment_state') || 'ordered'));
         const payload = { fulfillment_state };
+        if (fulfillment_state === 'buy') {
+          const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
+          payload.company_price = price === '' ? null : price;
+        }
         if (fulfillment_state === 'dispatched') {
           payload.tracking_carrier = String(fd.get('tracking_carrier') || '').trim();
           payload.tracking_number = String(fd.get('tracking_number') || '').trim();
@@ -376,10 +400,9 @@ if (root) {
   async function openBarcodeScanner() {
     const shell = document.createElement('div');
     shell.innerHTML = `
-      <p class="text-sm text-muted" style="margin-bottom:12px">Scan certificate barcode, or type the number.</p>
-      <div class="barcode-scan" data-scan-wrap>
-        <video class="barcode-scan__video" playsinline muted hidden></video>
-        <p class="text-sm text-muted" data-scan-hint>Camera starting…</p>
+      <p class="text-sm text-muted" style="margin-bottom:12px">Camera se barcode scan karo, ya number type karo.</p>
+      <div class="barcode-scan" data-scan-mount>
+        <p class="text-sm text-muted" data-scan-hint>Opening camera…</p>
       </div>
       <div class="field" style="margin-top:12px">
         <label class="field__label">Certificate number</label>
@@ -387,22 +410,18 @@ if (root) {
       </div>
     `;
 
-    const video = shell.querySelector('video');
+    const mount = shell.querySelector('[data-scan-mount]');
     const hint = shell.querySelector('[data-scan-hint]');
     const certInput = shell.querySelector('[data-cert-input]');
-    let stream = null;
-    let raf = 0;
-    let detector = null;
-    let closed = false;
+    /** @type {{ stop: () => Promise<void> } | null} */
+    let session = null;
     /** @type {object|null} */
     let foundItem = null;
 
-    const stopCamera = () => {
-      closed = true;
-      cancelAnimationFrame(raf);
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
-        stream = null;
+    const stopCamera = async () => {
+      if (session) {
+        await session.stop().catch(() => {});
+        session = null;
       }
     };
 
@@ -421,45 +440,17 @@ if (root) {
       }
     };
 
-    const startCamera = async () => {
-      if (!window.BarcodeDetector) {
-        hint.textContent = 'Camera barcode not supported — type certificate below.';
-        return;
-      }
-      try {
-        detector = new window.BarcodeDetector({
-          formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'qr_code', 'upc_a', 'upc_e'],
-        });
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        video.srcObject = stream;
-        video.hidden = false;
-        await video.play();
-        hint.textContent = 'Point camera at barcode…';
-        const tick = async () => {
-          if (closed || !detector) return;
-          try {
-            if (video.readyState >= 2) {
-              const codes = await detector.detect(video);
-              if (codes?.[0]?.rawValue) {
-                certInput.value = codes[0].rawValue;
-                hint.textContent = `Scanned: ${codes[0].rawValue}`;
-              }
-            }
-          } catch {
-            /* ignore frame errors */
-          }
-          raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-      } catch {
-        hint.textContent = 'Camera unavailable — type certificate below.';
-      }
-    };
-
-    startCamera();
+    try {
+      session = await startBarcodeScanner(mount, (code) => {
+        certInput.value = code;
+        const note = mount.querySelector('[data-scan-hint]') || hint;
+        if (note) note.textContent = `Scanned: ${code}`;
+      });
+    } catch (err) {
+      mount.innerHTML = `<p class="text-sm text-muted">${escapeHtml(
+        err?.message || 'Camera open nahi hui'
+      )}. Neeche number type kar sakte ho. Camera permission allow karo.</p>`;
+    }
 
     try {
       const result = await openDialog({
@@ -475,7 +466,7 @@ if (root) {
         await openStateOnlyDialog(foundItem);
       }
     } finally {
-      stopCamera();
+      await stopCamera();
     }
   }
 
