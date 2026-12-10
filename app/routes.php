@@ -48,6 +48,7 @@ $router->delete('/api/invoices/{id}', [InvoiceController::class, 'destroy']);
 $router->get('/api/invoices/{id}/items', [InvoiceController::class, 'items']);
 $router->get('/api/invoice-items/by-certificate', [InvoiceController::class, 'findByCertificate']);
 $router->patch('/api/invoice-items/{id}', [InvoiceController::class, 'updateItem']);
+$router->delete('/api/invoice-items/{id}', [InvoiceController::class, 'destroyItem']);
 $router->get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
 
 $router->get('/settlements', [SettlementController::class, 'index']);

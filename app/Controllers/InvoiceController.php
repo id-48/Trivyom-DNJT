@@ -276,6 +276,33 @@ final class InvoiceController
         ]);
     }
 
+    public function destroyItem(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        $pdo = Db::pdo();
+        $stmt = $pdo->prepare('SELECT * FROM invoice_items WHERE id = ?');
+        $stmt->execute([$id]);
+        $item = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$item) {
+            Response::json(false, null, 'Not found', null, 404);
+            return;
+        }
+
+        $linked = $pdo->prepare('SELECT COUNT(*) FROM settlement_items WHERE invoice_item_id = ?');
+        $linked->execute([$id]);
+        if ((int) $linked->fetchColumn() > 0) {
+            Response::json(false, null, 'Lot is already in a settlement — cannot delete', null, 422);
+            return;
+        }
+
+        $pdo->prepare('DELETE FROM invoice_items WHERE id = ?')->execute([$id]);
+        Response::json(true, [
+            'deleted' => true,
+            'id' => $id,
+            'invoice_id' => (int) $item['invoice_id'],
+        ]);
+    }
+
     public function updateItem(Request $request): void
     {
         $id = (int) $request->param('id');

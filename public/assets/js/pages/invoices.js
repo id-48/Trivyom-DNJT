@@ -220,6 +220,9 @@ if (root) {
         <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit-item="${item.id}" data-invoice-id="${invoiceId}" aria-label="Edit lot">
           <svg class="icon"><use href="#icon-pencil"></use></svg>
         </button>
+        <button type="button" class="btn btn-icon btn-danger-soft btn-icon--sm" data-delete-item="${item.id}" data-lot-no="${escapeHtml(String(item.lot_no))}" aria-label="Delete lot">
+          <svg class="icon"><use href="#icon-trash"></use></svg>
+        </button>
       </div>
     </div>`;
   }
@@ -307,6 +310,7 @@ if (root) {
   listEl.addEventListener('click', async (e) => {
     const masterEdit = e.target.closest('[data-master-edit]');
     const editItem = e.target.closest('[data-edit-item]');
+    const deleteItem = e.target.closest('[data-delete-item]');
     const editStatus = e.target.closest('[data-edit-status]');
     const delInv = e.target.closest('[data-delete-invoice]');
 
@@ -314,6 +318,25 @@ if (root) {
       e.preventDefault();
       e.stopPropagation();
       await openMasterEdit(masterEdit.getAttribute('data-master-edit'));
+      return;
+    }
+    if (deleteItem) {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = deleteItem.getAttribute('data-delete-item');
+      const lotNo = deleteItem.getAttribute('data-lot-no') || '';
+      const ok = await confirmDialog(`Delete lot ${lotNo} from this invoice?`, {
+        title: 'Delete lot',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await api(`/api/invoice-items/${id}`, { method: 'DELETE' });
+        toast('Lot deleted', 'success');
+        load();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
       return;
     }
     if (editItem) {
