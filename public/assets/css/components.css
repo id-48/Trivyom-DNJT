@@ -1073,13 +1073,44 @@
 }
 
 /* Variant-style lot rows (expanded invoice) */
+.variant-list__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+
 .variant-list__label {
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-3);
-  margin: 0 0 10px;
+  margin: 0;
+}
+
+.master-edit {
+  display: grid;
+  gap: 14px;
+}
+
+.master-edit__card {
+  padding: 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.master-edit__card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.master-edit__card-head strong {
+  font-size: 0.9375rem;
 }
 
 .variant-list {

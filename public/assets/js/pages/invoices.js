@@ -110,7 +110,16 @@ if (root) {
       <div class="expand-card__body">
         <div class="expand-card__inner">
           <div class="expand-card__content">
-            <p class="variant-list__label">Lots</p>
+            <div class="variant-list__head">
+              <p class="variant-list__label">Lots</p>
+              ${
+                items.length
+                  ? `<button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-master-edit="${inv.id}" data-no-expand aria-label="Edit all lots">
+                      <svg class="icon"><use href="#icon-pencil"></use></svg>
+                    </button>`
+                  : ''
+              }
+            </div>
             ${lotsHtml}
           </div>
         </div>
@@ -240,10 +249,17 @@ if (root) {
   }
 
   listEl.addEventListener('click', async (e) => {
+    const masterEdit = e.target.closest('[data-master-edit]');
     const editItem = e.target.closest('[data-edit-item]');
     const editStatus = e.target.closest('[data-edit-status]');
     const delInv = e.target.closest('[data-delete-invoice]');
 
+    if (masterEdit) {
+      e.preventDefault();
+      e.stopPropagation();
+      await openMasterEdit(masterEdit.getAttribute('data-master-edit'));
+      return;
+    }
     if (editItem) {
       e.preventDefault();
       await openItemEdit(editItem.getAttribute('data-edit-item'), editItem.getAttribute('data-invoice-id'));
@@ -264,6 +280,120 @@ if (root) {
       }
     }
   });
+
+  async function openMasterEdit(invoiceId) {
+    let items = [...itemCache.values()].filter((i) => String(i.invoice_id) === String(invoiceId));
+    if (!items.length) {
+      const res = await api(`/api/invoices/${invoiceId}/items`);
+      items = (res.data.items || []).map((i) => ({ ...i, invoice_id: invoiceId }));
+      items.forEach((i) => itemCache.set(String(i.id), i));
+    }
+    items = items.slice().sort((a, b) => Number(a.lot_no) - Number(b.lot_no));
+    if (!items.length) {
+      toast('No lots to edit', 'warn');
+      return;
+    }
+
+    const shell = document.createElement('div');
+    shell.className = 'master-edit';
+    shell.innerHTML = items
+      .map((item) => {
+        const fulfillment = normalizeState(item.fulfillment_state);
+        const amountVal =
+          item.company_price !== null && item.company_price !== undefined && String(item.company_price) !== ''
+            ? String(item.company_price)
+            : '';
+        const paid = item.payment_status === 'paid';
+        return `<article class="master-edit__card" data-master-card data-item-id="${item.id}">
+          <header class="master-edit__card-head">
+            <strong>Lot ${escapeHtml(String(item.lot_no))}</strong>
+            <span class="text-sm text-muted">${escapeHtml(item.title || '—')}${
+              item.certificate_number ? ` · ${escapeHtml(item.certificate_number)}` : ''
+            }</span>
+          </header>
+          <div class="field">
+            <label class="field__label">Company</label>
+            <div data-company-select></div>
+          </div>
+          ${stateFieldHtml(fulfillment, { buyAmount: amountVal })}
+          <div class="field">
+            <label class="field__label">Payment</label>
+            <select class="select" name="payment_status">
+              <option value="unpaid" ${paid ? '' : 'selected'}>Unpaid</option>
+              <option value="paid" ${paid ? 'selected' : ''}>Paid</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label">Notes</label>
+            <textarea class="textarea" name="notes" placeholder="Shown as chip under product">${escapeHtml(
+              item.notes || ''
+            )}</textarea>
+          </div>
+        </article>`;
+      })
+      .join('');
+
+    /** @type {Map<string, ReturnType<typeof createSearchSelect>>} */
+    const companySelects = new Map();
+    shell.querySelectorAll('[data-master-card]').forEach((card) => {
+      const id = card.getAttribute('data-item-id');
+      const item = items.find((i) => String(i.id) === String(id));
+      const mount = card.querySelector('[data-company-select]');
+      const ss = createSearchSelect(mount, {
+        placeholder: 'Select company…',
+        fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
+        mapRow: (row) => ({ id: row.id, label: row.name }),
+      });
+      if (item?.company_id && item?.company_name) {
+        ss.setOptions([{ id: item.company_id, label: item.company_name }]);
+        ss.setValue(item.company_id);
+      }
+      ss.load('').catch(() => {});
+      companySelects.set(String(id), ss);
+      wireStateSelect(card);
+    });
+
+    searchInput?.blur?.();
+
+    await openDialog({
+      title: 'Edit all lots',
+      body: shell,
+      wide: true,
+      confirmLabel: 'Save all',
+      loadingLabel: 'Saving…',
+      dirty: () => true,
+      onConfirm: async () => {
+        const cards = [...shell.querySelectorAll('[data-master-card]')];
+        for (const card of cards) {
+          const id = card.getAttribute('data-item-id');
+          const item = items.find((i) => String(i.id) === String(id));
+          const fulfillment_state = normalizeState(
+            String(card.querySelector('[name="fulfillment_state"]')?.value || 'ordered')
+          );
+          if (!assertDispatchAllowed(fulfillment_state, item)) {
+            throw new Error('validation');
+          }
+          const notes = String(card.querySelector('[name="notes"]')?.value || '').trim();
+          const payment_status = String(card.querySelector('[name="payment_status"]')?.value || 'unpaid');
+          const payload = {
+            company_id: companySelects.get(String(id))?.getValue() || null,
+            notes: notes === '' ? null : notes,
+            fulfillment_state,
+            payment_status,
+          };
+          if (fulfillment_state === 'buy') {
+            const price = String(card.querySelector('[name="company_price"]')?.value || '')
+              .trim()
+              .replace(/[^0-9.]/g, '');
+            payload.company_price = price === '' ? null : price;
+          }
+          await api(`/api/invoice-items/${id}`, { method: 'PATCH', json: payload });
+        }
+        toast('All lots updated', 'success');
+        load();
+      },
+    });
+  }
 
   async function openItemEdit(itemId, invoiceId) {
     let item = itemCache.get(String(itemId));
