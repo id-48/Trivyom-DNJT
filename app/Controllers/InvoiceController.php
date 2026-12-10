@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\View;
 use App\Services\InvoicePdfParser;
 use App\Services\InvoiceService;
+use App\Services\LotState;
 use App\Services\Money;
 use PDO;
 
@@ -24,6 +25,7 @@ final class InvoiceController
 
     public function list(Request $request): void
     {
+        LotState::ensureColumns(Db::pdo());
         $page = max(1, $request->intQuery('page', 1));
         $perPage = $request->intQuery('per_page', 10);
         if (!in_array($perPage, [10, 25, 50], true)) {
@@ -278,6 +280,7 @@ final class InvoiceController
     {
         $id = (int) $request->param('id');
         $pdo = Db::pdo();
+        LotState::ensureColumns($pdo);
         $stmt = $pdo->prepare('SELECT * FROM invoice_items WHERE id = ?');
         $stmt->execute([$id]);
         $item = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -286,15 +289,56 @@ final class InvoiceController
             return;
         }
 
-        $companyId = $request->input('company_id', $item['company_id']);
-        $cert = $request->input('certificate_number', $item['certificate_number']);
-        $price = $request->input('company_price', $item['company_price']);
-        $payment = $request->input('payment_status', $item['payment_status']);
-        $notes = $request->input('notes', $item['notes']);
+        $companyId = $request->has('company_id') ? $request->input('company_id') : $item['company_id'];
+        $cert = $request->has('certificate_number') ? $request->input('certificate_number') : $item['certificate_number'];
+        $price = $request->has('company_price') ? $request->input('company_price') : $item['company_price'];
+        $payment = $request->has('payment_status') ? $request->input('payment_status') : $item['payment_status'];
+        $notes = $request->has('notes') ? $request->input('notes') : $item['notes'];
+        $fulfillment = $request->has('fulfillment_state')
+            ? (string) $request->input('fulfillment_state', '')
+            : (string) ($item['fulfillment_state'] ?? LotState::HOLD);
 
-        if ($payment !== null && !in_array($payment, ['paid', 'unpaid'], true)) {
+        if ($payment !== null && $payment !== '' && !in_array($payment, ['paid', 'unpaid'], true)) {
             Response::json(false, null, 'Invalid payment status', null, 422);
             return;
+        }
+        if ($payment === null || $payment === '') {
+            $payment = $item['payment_status'];
+        }
+
+        if (!LotState::isValid($fulfillment)) {
+            Response::json(false, null, 'Invalid state', null, 422);
+            return;
+        }
+
+        $carrier = $request->has('tracking_carrier')
+            ? $request->input('tracking_carrier')
+            : ($item['tracking_carrier'] ?? null);
+        $tracking = $request->has('tracking_number')
+            ? $request->input('tracking_number')
+            : ($item['tracking_number'] ?? null);
+        $dispatchedAt = $item['dispatched_at'] ?? null;
+
+        if ($fulfillment === LotState::DISPATCHED) {
+            $carrier = is_string($carrier) ? strtoupper(trim($carrier)) : '';
+            $tracking = is_string($tracking) ? trim($tracking) : '';
+            if (!in_array($carrier, ['UPS', 'USPS'], true) || $tracking === '') {
+                Response::json(false, null, 'Carrier and tracking number are required for Dispatched', null, 422);
+                return;
+            }
+            if (empty($item['dispatched_at']) || ($item['fulfillment_state'] ?? '') !== LotState::DISPATCHED) {
+                $dispatchedAt = date('Y-m-d H:i:s');
+            }
+        } else {
+            // Leaving dispatched clears tracking unless still dispatched
+            if (($item['fulfillment_state'] ?? '') === LotState::DISPATCHED && $fulfillment !== LotState::DISPATCHED) {
+                $carrier = null;
+                $tracking = null;
+                $dispatchedAt = null;
+            } else {
+                $carrier = $carrier !== null && $carrier !== '' ? strtoupper((string) $carrier) : null;
+                $tracking = $tracking !== null && $tracking !== '' ? (string) $tracking : null;
+            }
         }
 
         $paidAt = $item['paid_at'];
@@ -304,20 +348,66 @@ final class InvoiceController
             $paidAt = null;
         }
 
+        $notesValue = null;
+        if ($notes !== null && $notes !== '') {
+            $notesValue = (string) $notes;
+        }
+
         $upd = $pdo->prepare(
-            'UPDATE invoice_items SET company_id = ?, certificate_number = ?, company_price = ?, price_currency = ?, payment_status = ?, paid_at = ?, notes = ? WHERE id = ?'
+            'UPDATE invoice_items SET company_id = ?, certificate_number = ?, company_price = ?, price_currency = ?,
+             payment_status = ?, paid_at = ?, notes = ?, fulfillment_state = ?, tracking_carrier = ?, tracking_number = ?, dispatched_at = ?
+             WHERE id = ?'
         );
         $upd->execute([
             $companyId !== '' && $companyId !== null ? (int) $companyId : null,
-            $cert !== '' ? (string) $cert : null,
+            $cert !== null && $cert !== '' ? (string) $cert : null,
             $price !== null && $price !== '' ? Money::normalize((string) $price) : null,
             'INR',
             $payment,
             $paidAt,
-            $notes !== '' ? (string) $notes : null,
+            $notesValue,
+            $fulfillment,
+            $carrier,
+            $tracking,
+            $dispatchedAt,
             $id,
         ]);
-        Response::json(true, ['id' => $id]);
+        Response::json(true, [
+            'id' => $id,
+            'fulfillment_state' => $fulfillment,
+            'tracking_carrier' => $carrier,
+            'tracking_number' => $tracking,
+            'dispatched_at' => $dispatchedAt,
+        ]);
+    }
+
+    /** Find lot by certificate / barcode value across all invoices. */
+    public function findByCertificate(Request $request): void
+    {
+        LotState::ensureColumns(Db::pdo());
+        $cert = trim((string) $request->query('certificate', ''));
+        if ($cert === '') {
+            Response::json(false, null, 'Certificate required', null, 422);
+            return;
+        }
+        $sql = "SELECT ii.*, c.name AS company_name, i.bidcard_no, i.client_name, a.auction_no,
+                       COALESCE(al.title, al.final_title) AS title
+                FROM invoice_items ii
+                JOIN invoices i ON i.id = ii.invoice_id
+                JOIN auctions a ON a.id = i.auction_id
+                LEFT JOIN companies c ON c.id = ii.company_id
+                LEFT JOIN auction_lots al ON al.id = ii.auction_lot_id
+                WHERE ii.certificate_number = ?
+                ORDER BY ii.id DESC
+                LIMIT 1";
+        $stmt = Db::pdo()->prepare($sql);
+        $stmt->execute([$cert]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            Response::json(false, null, 'Invoice mein aesa koi lot nahi hai', null, 404);
+            return;
+        }
+        Response::json(true, $row);
     }
 
     public function pdf(Request $request): void

@@ -94,6 +94,11 @@ final class Request
         return $this->body[$key] ?? $default;
     }
 
+    public function has(string $key): bool
+    {
+        return array_key_exists($key, $this->body);
+    }
+
     /** @return array<string, mixed> */
     public function all(): array
     {

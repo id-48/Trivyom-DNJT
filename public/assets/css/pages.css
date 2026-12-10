@@ -104,6 +104,101 @@
   cursor: pointer;
 }
 
+/* Lot fulfillment state */
+.state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 11rem;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--chip);
+  border: 1px solid var(--chip-line);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.state-chip__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.state-chip__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.state-select {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.state-select .select {
+  flex: 1;
+}
+
+.state-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+}
+
+.state-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+
+.field-stack {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.field--inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.field--inline .field__label {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.input--date {
+  min-height: 40px;
+  max-width: 11rem;
+  padding: 0 10px;
+  font-size: 0.875rem;
+}
+
+.barcode-scan {
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 12px;
+  text-align: center;
+}
+
+.barcode-scan__video {
+  width: 100%;
+  max-height: 240px;
+  border-radius: 10px;
+  background: #0f172a;
+  object-fit: cover;
+}
+
 .kit-section {
   margin-bottom: 32px;
 }

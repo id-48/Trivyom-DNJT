@@ -11,6 +11,7 @@ $nav = [
     ['id' => 'auctions', 'label' => 'Auction', 'href' => url('/auctions'), 'icon' => 'gavel'],
     ['id' => 'companies', 'label' => 'Company', 'href' => url('/companies'), 'icon' => 'building'],
     ['id' => 'invoices', 'label' => 'Invoice', 'href' => url('/invoices'), 'icon' => 'file-text'],
+    ['id' => 'delivery', 'label' => 'Delivery', 'href' => url('/delivery'), 'icon' => 'truck'],
     ['id' => 'settlements', 'label' => 'Settlement', 'href' => url('/settlements'), 'icon' => 'wallet'],
 ];
 ?>

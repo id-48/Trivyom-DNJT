@@ -5,6 +5,7 @@ use App\Controllers\AuctionController;
 use App\Controllers\AuthController;
 use App\Controllers\CompanyController;
 use App\Controllers\DashboardController;
+use App\Controllers\DeliveryController;
 use App\Controllers\InvoiceController;
 use App\Controllers\KitController;
 use App\Controllers\ProfileController;
@@ -44,6 +45,7 @@ $router->post('/api/invoices', [InvoiceController::class, 'store']);
 $router->patch('/api/invoices/{id}/status', [InvoiceController::class, 'updateStatus']);
 $router->delete('/api/invoices/{id}', [InvoiceController::class, 'destroy']);
 $router->get('/api/invoices/{id}/items', [InvoiceController::class, 'items']);
+$router->get('/api/invoice-items/by-certificate', [InvoiceController::class, 'findByCertificate']);
 $router->patch('/api/invoice-items/{id}', [InvoiceController::class, 'updateItem']);
 $router->get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
 
@@ -51,5 +53,8 @@ $router->get('/settlements', [SettlementController::class, 'index']);
 $router->get('/api/settlements/companies', [SettlementController::class, 'companies']);
 $router->get('/api/settlements/companies/{id}/items', [SettlementController::class, 'items']);
 $router->post('/api/settlements', [SettlementController::class, 'store']);
+
+$router->get('/delivery', [DeliveryController::class, 'index']);
+$router->get('/api/delivery', [DeliveryController::class, 'list']);
 
 return $router;

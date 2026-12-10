@@ -23,7 +23,7 @@ final class SettlementService
 
         $billNo = $billNo !== null ? trim($billNo) : '';
         if ($billNo === '') {
-            throw new \InvalidArgumentException('Bill number is required');
+            $billNo = null;
         }
 
         $pdo = Db::pdo();

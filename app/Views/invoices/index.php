@@ -7,6 +7,10 @@ declare(strict_types=1);
         <p class="page-header__meta"><span data-count>—</span></p>
     </div>
     <div class="page-header__actions">
+        <button type="button" class="btn btn-outline" data-barcode aria-label="Scan barcode">
+            <?php $name = 'scan'; require base_path('app/Views/partials/icon.php'); ?>
+            Scan
+        </button>
         <button type="button" class="btn btn-primary" data-add>
             <?php $name = 'plus'; require base_path('app/Views/partials/icon.php'); ?>
             Add Invoice

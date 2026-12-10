@@ -68,8 +68,8 @@ if (root) {
     body.innerHTML = `
       <p class="text-muted text-sm" style="margin-bottom:16px">Company: <strong>${escapeHtml(companyName)}</strong></p>
       <div class="field">
-        <label class="field__label" for="bill-no">Bill No *</label>
-        <input class="input" id="bill-no" data-bill-no placeholder="Enter bill number" autocomplete="off" />
+        <label class="field__label" for="bill-no">Bill No</label>
+        <input class="input" id="bill-no" data-bill-no placeholder="Optional" autocomplete="off" />
       </div>
       <div class="field">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
@@ -162,10 +162,6 @@ if (root) {
       confirmLabel: 'Mark paid',
       onConfirm: async () => {
         const billNo = body.querySelector('[data-bill-no]')?.value?.trim() || '';
-        if (!billNo) {
-          toast('Enter bill number', 'error');
-          throw new Error('validation');
-        }
         if (!selectedItems.size) {
           toast('Select at least one lot', 'error');
           throw new Error('validation');
@@ -174,7 +170,7 @@ if (root) {
           method: 'POST',
           json: {
             company_id: Number(companyId),
-            bill_no: billNo,
+            bill_no: billNo || null,
             item_ids: [...selectedItems].map((id) => parseInt(id, 10)),
           },
         });
