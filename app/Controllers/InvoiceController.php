@@ -49,21 +49,50 @@ final class InvoiceController
         }
         $whereSql = implode(' AND ', $where);
         $pdo = Db::pdo();
-        $count = $pdo->prepare("SELECT COUNT(*) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE {$whereSql}");
+
+        // Paginate by auction groups (main cards), not individual invoices
+        $count = $pdo->prepare(
+            "SELECT COUNT(DISTINCT a.id)
+             FROM auctions a
+             JOIN invoices i ON i.auction_id = a.id
+             WHERE {$whereSql}"
+        );
         $count->execute($params);
-        $total = (int) $count->fetchColumn();
-        $pages = max(1, (int) ceil($total / $perPage));
+        $totalAuctions = (int) $count->fetchColumn();
+        $pages = max(1, (int) ceil($totalAuctions / $perPage));
         $offset = ($page - 1) * $perPage;
 
-        $sql = "SELECT i.*, a.auction_no
-                FROM invoices i
-                JOIN auctions a ON a.id = i.auction_id
-                WHERE {$whereSql}
-                ORDER BY a.auction_no DESC, i.created_at DESC
-                LIMIT {$perPage} OFFSET {$offset}";
-        $stmt = $pdo->prepare($sql);
-        $stmt->execute($params);
-        $invoices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $auctionStmt = $pdo->prepare(
+            "SELECT a.id, a.auction_no
+             FROM auctions a
+             JOIN invoices i ON i.auction_id = a.id
+             WHERE {$whereSql}
+             GROUP BY a.id, a.auction_no
+             ORDER BY a.auction_no DESC
+             LIMIT {$perPage} OFFSET {$offset}"
+        );
+        $auctionStmt->execute($params);
+        $auctionRows = $auctionStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $invoiceCountStmt = $pdo->prepare(
+            "SELECT COUNT(*) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE {$whereSql}"
+        );
+        $invoiceCountStmt->execute($params);
+        $invoiceTotal = (int) $invoiceCountStmt->fetchColumn();
+
+        $invoices = [];
+        if ($auctionRows !== []) {
+            $auctionIds = array_map(static fn(array $row): int => (int) $row['id'], $auctionRows);
+            $placeholders = implode(',', array_fill(0, count($auctionIds), '?'));
+            $sql = "SELECT i.*, a.auction_no
+                    FROM invoices i
+                    JOIN auctions a ON a.id = i.auction_id
+                    WHERE {$whereSql} AND a.id IN ({$placeholders})
+                    ORDER BY a.auction_no DESC, i.created_at DESC";
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute([...$params, ...$auctionIds]);
+            $invoices = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        }
 
         $itemsByInvoice = [];
         if ($invoices !== []) {
@@ -92,8 +121,10 @@ final class InvoiceController
         Response::json(true, $invoices, null, [
             'page' => $page,
             'per_page' => $perPage,
-            'total' => $total,
+            'total' => $totalAuctions,
             'pages' => $pages,
+            'invoice_total' => $invoiceTotal,
+            'group_by' => 'auction',
         ]);
     }
 
@@ -224,9 +255,27 @@ final class InvoiceController
             return;
         }
         $balance = $status === 'paid' ? '0.00' : Money::normalize((string) $inv['settlement_amount']);
-        $upd = $pdo->prepare('UPDATE invoices SET status = ?, balance_amount = ? WHERE id = ?');
-        $upd->execute([$status, $balance, $id]);
-        Response::json(true, ['id' => $id, 'status' => $status, 'balance_amount' => $balance]);
+        $receipts = $inv['receipts_total'];
+        // Manual unpaid → paid: Settlement Amount becomes Receipts (feeds Dashboard Total receipts)
+        if ($status === 'paid' && ($receipts === null || $receipts === '')) {
+            $receipts = Money::normalize((string) ($inv['settlement_amount'] ?? '0'));
+        }
+        if ($status === 'unpaid' && ($inv['status'] ?? '') === 'paid') {
+            // Revert only if receipts matched settlement (manual paid path)
+            $settlement = Money::normalize((string) ($inv['settlement_amount'] ?? '0'));
+            if ($receipts !== null && Money::equals((string) $receipts, $settlement)) {
+                $receipts = null;
+            }
+        }
+
+        $upd = $pdo->prepare('UPDATE invoices SET status = ?, balance_amount = ?, receipts_total = ? WHERE id = ?');
+        $upd->execute([$status, $balance, $receipts, $id]);
+        Response::json(true, [
+            'id' => $id,
+            'status' => $status,
+            'balance_amount' => $balance,
+            'receipts_total' => $receipts,
+        ]);
     }
 
     public function destroy(Request $request): void

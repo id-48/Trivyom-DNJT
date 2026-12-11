@@ -125,9 +125,14 @@ final class DashboardController
         $stmtU->execute($unpaidParams);
         $unpaidInvoices = (int) $stmtU->fetchColumn();
 
-        $receiptsSql = 'SELECT COALESCE(SUM(receipts_total), 0) FROM invoices' . ($invWhere !== '' ? $invWhere : '');
-        $stmtR = $pdo->prepare($receiptsSql);
-        $stmtR->execute($invParams);
+        // Total receipts = paid invoices only (manual paid copies settlement → receipts_total)
+        if ($invWhere !== '') {
+            $receiptsSql = "SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid' AND DATE(created_at) BETWEEN ? AND ?";
+            $stmtR = $pdo->prepare($receiptsSql);
+            $stmtR->execute($invParams);
+        } else {
+            $stmtR = $pdo->query("SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid'");
+        }
         $receipts = $stmtR->fetchColumn();
 
         $surchargeSql = 'SELECT COALESCE(SUM(surcharge_total), 0) FROM invoices' . ($invWhere !== '' ? $invWhere : '');

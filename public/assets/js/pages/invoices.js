@@ -40,7 +40,11 @@ if (root) {
       const rows = res.data || [];
       const meta = res.meta || {};
       const countEl = document.querySelector('[data-count]');
-      if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} invoices`;
+      if (countEl) {
+        const auctions = meta.total || 0;
+        const invoices = meta.invoice_total != null ? meta.invoice_total : rows.length;
+        countEl.textContent = `${Number(auctions).toLocaleString()} auctions · ${Number(invoices).toLocaleString()} invoices`;
+      }
 
       itemCache.clear();
       if (!rows.length) {
@@ -139,16 +143,25 @@ if (root) {
         ? '<p class="text-muted text-sm">No lots matched.</p>'
         : `<div class="variant-list">${items.map((item) => renderLotVariant(item, inv.id)).join('')}</div>`;
 
+    const isUnpaid = inv.status !== 'paid';
+    const receiptsLabel = isUnpaid ? 'Settlement' : 'Receipts';
+    const receiptsValue = isUnpaid ? inv.settlement_amount : inv.receipts_total;
+    const settlementChip =
+      isUnpaid && inv.settlement_amount != null && String(inv.settlement_amount) !== ''
+        ? `<span class="chip chip--money" title="Settlement Amount">${formatMoney(inv.settlement_amount)}</span>`
+        : '';
+
     return `<article class="expand-card" data-invoice-id="${inv.id}" data-on-expand aria-expanded="false">
       <div class="expand-card__summary">
         <div class="expand-card__main">
           <div class="expand-card__title-row">
             <h3 class="expand-card__heading">${escapeHtml(inv.client_name || '—')}</h3>
+            ${settlementChip}
             ${statusBadge(inv.status)}
           </div>
           <p class="expand-card__sub">Bidcard ${escapeHtml(inv.bidcard_no || '—')} · ${items.length} lots</p>
           <div class="expand-card__grid">
-            <div class="expand-card__field"><div class="label">Receipts</div><div class="money">${formatMoney(inv.receipts_total)}</div></div>
+            <div class="expand-card__field"><div class="label">${receiptsLabel}</div><div class="money">${formatMoney(receiptsValue)}</div></div>
             <div class="expand-card__field"><div class="label">Buyers premium</div><div class="money">${formatMoney(inv.buyers_premium_total)}</div></div>
             <div class="expand-card__field"><div class="label">Charges</div><div class="money">${formatMoney(inv.charges_total)}</div></div>
             <div class="expand-card__field"><div class="label">Surcharge</div><div class="money">${formatMoney(inv.surcharge_total)}</div></div>
@@ -659,16 +672,24 @@ if (root) {
   }
 
   async function openStatusDialog(invoiceId) {
+    const cached = [...itemCache.values()].find((i) => String(i.invoice_id) === String(invoiceId));
+    // Prefer invoice row from DOM card if present
+    const card = listEl.querySelector(`[data-invoice-id="${invoiceId}"]`);
+    const currentPaid = card?.querySelector('.badge--paid') != null;
     const form = document.createElement('form');
     form.innerHTML = `
+      <p class="text-sm text-muted" style="margin-bottom:12px">
+        Mark <strong>Paid</strong> to move Settlement Amount into Receipts (Dashboard Total receipts).
+      </p>
       <div class="field">
         <label class="field__label" for="inv-status">Status</label>
         <select class="select" id="inv-status" name="status">
-          <option value="unpaid">Unpaid</option>
-          <option value="paid">Paid</option>
+          <option value="unpaid" ${currentPaid ? '' : 'selected'}>Unpaid</option>
+          <option value="paid" ${currentPaid ? 'selected' : ''}>Paid</option>
         </select>
       </div>
     `;
+    void cached;
     await openDialog({
       title: 'Edit invoice status',
       body: form,

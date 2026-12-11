@@ -181,6 +181,14 @@
   padding-right: 14px;
 }
 
+.chip--money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--success);
+  background: var(--success-bg, #ecfdf5);
+  border-color: transparent;
+}
+
 .chip--company,
 .chip--cert {
   max-width: 14rem;
