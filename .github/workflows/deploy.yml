@@ -39,6 +39,14 @@ jobs:
             fi
             mkdir -p storage/Data storage/Invoices storage/logs
             chmod -R ug+rwx storage || true
+            # Idempotent data repairs
+            if [ -d database/repairs ]; then
+              for f in database/repairs/*.php; do
+                [ -f "$f" ] || continue
+                echo "Running repair: $f"
+                "$PHP_BIN" "$f"
+              done
+            fi
             # Ensure web symlink
             ln -sfn "$APP_DIR/public" "$HOME/domains/anthemknight.tech/public_html/dnjt"
             echo "Deploy OK: $(git rev-parse --short HEAD)"

@@ -65,4 +65,20 @@ final class InvoicePdfParserTest extends TestCase
         $this->assertSame('400.00', $parsed['lots'][0]['invoice_amount']);
         $this->assertSame([], $parsed['warnings']);
     }
+
+    public function testParsesPaidInvoice7002WithInlineLotTitle(): void
+    {
+        $parsed = (new InvoicePdfParser())->parse($this->fixture('Invoice_7002_148.pdf'));
+        $this->assertSame(148, $parsed['sale_no']);
+        $this->assertSame('7002', $parsed['bidcard_no']);
+        $this->assertSame('Meredith Williams', $parsed['client_name']);
+        $this->assertSame('paid', $parsed['status']);
+        $this->assertSame('197.50', $parsed['lot_total']);
+        $this->assertCount(2, $parsed['lots']);
+        $this->assertSame(26, $parsed['lots'][0]['lot_no']);
+        $this->assertSame('47.50', $parsed['lots'][0]['invoice_amount']);
+        $this->assertSame(809, $parsed['lots'][1]['lot_no']);
+        $this->assertSame('150.00', $parsed['lots'][1]['invoice_amount']);
+        $this->assertSame([], $parsed['warnings']);
+    }
 }

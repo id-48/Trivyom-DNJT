@@ -193,21 +193,40 @@ final class InvoicePdfParser
             $table = $region[0];
         }
 
+        /** @var list<array{lot_no:int,pos:int}> $found */
+        $found = [];
+
+        // A) Lot alone on a line, next content starts with $title
+        if (preg_match_all('/(?:^|\n)\s*(\d{1,6})\s*\n\s*\$/m', $table, $m, PREG_OFFSET_CAPTURE)) {
+            foreach ($m[1] as $hit) {
+                $found[] = ['lot_no' => (int) $hit[0], 'pos' => (int) $hit[1]];
+            }
+        }
+        // B) Lot and $title on the same line: "26 $920, 0.33ct..."
+        if (preg_match_all('/(?:^|\n)\s*(\d{1,6})\s+\$/m', $table, $m2, PREG_OFFSET_CAPTURE)) {
+            foreach ($m2[1] as $hit) {
+                $found[] = ['lot_no' => (int) $hit[0], 'pos' => (int) $hit[1]];
+            }
+        }
+
+        // Document order, unique lot numbers (first occurrence wins)
+        usort($found, static fn(array $a, array $b): int => $a['pos'] <=> $b['pos']);
         $lotNos = [];
+        $seen = [];
+        foreach ($found as $row) {
+            $n = $row['lot_no'];
+            if (isset($seen[$n])) {
+                continue;
+            }
+            // Skip tiny numbers that are clearly not lots when near table noise (qty 1 alone etc.)
+            if ($n <= 0) {
+                continue;
+            }
+            $seen[$n] = true;
+            $lotNos[] = $n;
+        }
+
         $hammers = [];
-
-        // Lot numbers often alone on a line before a $-title line
-        if (preg_match_all('/(?:^|\n)\s*(\d{1,6})\s*\n\s*\$/m', $table, $m)) {
-            foreach ($m[1] as $n) {
-                $lotNos[] = (int) $n;
-            }
-        }
-        if ($lotNos === [] && preg_match_all('/(?:^|\n)\s*(\d{1,6})\s+\$/m', $table, $m2)) {
-            foreach ($m2[1] as $n) {
-                $lotNos[] = (int) $n;
-            }
-        }
-
         if (preg_match_all('/Hammer Price\s+\$?([\d,]+\.\d{2})/i', $table, $hm)) {
             foreach ($hm[1] as $amt) {
                 $hammers[] = Money::normalize($amt);
