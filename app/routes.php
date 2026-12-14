@@ -6,6 +6,7 @@ use App\Controllers\AuthController;
 use App\Controllers\CompanyController;
 use App\Controllers\DashboardController;
 use App\Controllers\DeliveryController;
+use App\Controllers\GiftController;
 use App\Controllers\InvoiceController;
 use App\Controllers\KitController;
 use App\Controllers\ProfileController;
@@ -55,6 +56,11 @@ $router->get('/settlements', [SettlementController::class, 'index']);
 $router->get('/api/settlements/companies', [SettlementController::class, 'companies']);
 $router->get('/api/settlements/companies/{id}/items', [SettlementController::class, 'items']);
 $router->post('/api/settlements', [SettlementController::class, 'store']);
+
+$router->get('/gifts', [GiftController::class, 'index']);
+$router->get('/api/gifts', [GiftController::class, 'list']);
+$router->post('/api/gifts', [GiftController::class, 'store']);
+$router->get('/api/gifts/clients', [GiftController::class, 'clients']);
 
 $router->get('/delivery', [DeliveryController::class, 'index']);
 $router->get('/api/delivery', [DeliveryController::class, 'list']);

@@ -7,6 +7,7 @@ use App\Core\Db;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Services\GiftService;
 use App\Services\Money;
 use DateInterval;
 use DateTimeImmutable;
@@ -87,6 +88,8 @@ final class DashboardController
      */
     private function computeStats(PDO $pdo, ?string $from, ?string $to): array
     {
+        GiftService::ensureTable($pdo);
+
         $invWhere = '';
         $invParams = [];
         if ($from !== null && $to !== null) {
@@ -159,6 +162,16 @@ final class DashboardController
             $pending = $pdo->query("SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'unpaid'")->fetchColumn();
             $paid = $pdo->query("SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'")->fetchColumn();
         }
+
+        // Gifts always count toward pending owed to companies
+        if ($from !== null && $to !== null) {
+            $giftStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE DATE(created_at) BETWEEN ? AND ?');
+            $giftStmt->execute($invParams);
+            $giftPending = $giftStmt->fetchColumn();
+        } else {
+            $giftPending = $pdo->query('SELECT COALESCE(SUM(amount), 0) FROM gifts')->fetchColumn();
+        }
+        $pending = Money::add(Money::normalize((string) $pending), Money::normalize((string) $giftPending));
 
         return [
             'auctions' => $auctions,

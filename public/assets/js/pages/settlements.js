@@ -37,7 +37,11 @@ if (root) {
           .map(
             (row) => `<tr class="settlement-row" data-company-id="${row.id}">
             <td data-label="Company"><span class="chip">${escapeHtml(row.name)}</span></td>
-            <td data-label="Total" class="money">${formatMoneyInr(row.total_amount)}</td>
+            <td data-label="Total" class="money">${formatMoneyInr(row.total_amount)}${
+              parseFloat(row.gift_amount) > 0
+                ? `<div class="text-sm text-muted">incl. gift ${formatMoneyInr(row.gift_amount)}</div>`
+                : ''
+            }</td>
             <td data-label="Paid" class="money text-success">${formatMoneyInr(row.paid_amount)}</td>
             <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoneyInr(row.pending_amount)}</td>
             <td data-label="">

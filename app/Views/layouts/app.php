@@ -13,6 +13,7 @@ $nav = [
     ['id' => 'invoices', 'label' => 'Invoice', 'href' => url('/invoices'), 'icon' => 'file-text'],
     ['id' => 'delivery', 'label' => 'Delivery', 'href' => url('/delivery'), 'icon' => 'truck'],
     ['id' => 'settlements', 'label' => 'Settlement', 'href' => url('/settlements'), 'icon' => 'wallet'],
+    ['id' => 'gifts', 'label' => 'Gift', 'href' => url('/gifts'), 'icon' => 'gift'],
 ];
 ?>
 <!DOCTYPE html>

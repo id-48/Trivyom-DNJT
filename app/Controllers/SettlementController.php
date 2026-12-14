@@ -7,6 +7,7 @@ use App\Core\Db;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Services\GiftService;
 use App\Services\Money;
 use App\Services\SettlementService;
 use PDO;
@@ -37,21 +38,35 @@ final class SettlementController
         }
 
         $pdo = Db::pdo();
+        GiftService::ensureTable($pdo);
+
         $count = $pdo->prepare("SELECT COUNT(*) FROM companies c {$where}");
         $count->execute($params);
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / $perPage));
         $offset = ($page - 1) * $perPage;
 
-        // Totals = sum of INR company_price values entered on invoice lots
+        // Totals = invoice lot company_price + gifts for that company
         $sql = "SELECT c.id, c.name,
-                  COALESCE(SUM(ii.company_price), 0) AS total_amount,
-                  COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
-                  COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' THEN ii.company_price ELSE 0 END), 0) AS pending_amount
+                  COALESCE(lot.total_amount, 0) + COALESCE(gift.gift_total, 0) AS total_amount,
+                  COALESCE(lot.paid_amount, 0) AS paid_amount,
+                  COALESCE(lot.pending_amount, 0) + COALESCE(gift.gift_total, 0) AS pending_amount,
+                  COALESCE(gift.gift_total, 0) AS gift_amount
                 FROM companies c
-                LEFT JOIN invoice_items ii ON ii.company_id = c.id
+                LEFT JOIN (
+                  SELECT company_id,
+                         COALESCE(SUM(company_price), 0) AS total_amount,
+                         COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN company_price ELSE 0 END), 0) AS paid_amount,
+                         COALESCE(SUM(CASE WHEN payment_status = 'unpaid' THEN company_price ELSE 0 END), 0) AS pending_amount
+                  FROM invoice_items
+                  GROUP BY company_id
+                ) lot ON lot.company_id = c.id
+                LEFT JOIN (
+                  SELECT company_id, COALESCE(SUM(amount), 0) AS gift_total
+                  FROM gifts
+                  GROUP BY company_id
+                ) gift ON gift.company_id = c.id
                 {$where}
-                GROUP BY c.id, c.name
                 ORDER BY c.name ASC
                 LIMIT {$perPage} OFFSET {$offset}";
         $stmt = $pdo->prepare($sql);
@@ -61,6 +76,7 @@ final class SettlementController
             $row['total_amount'] = Money::normalize((string) $row['total_amount']);
             $row['paid_amount'] = Money::normalize((string) $row['paid_amount']);
             $row['pending_amount'] = Money::normalize((string) $row['pending_amount']);
+            $row['gift_amount'] = Money::normalize((string) $row['gift_amount']);
         }
         unset($row);
 
