@@ -3,10 +3,11 @@ name: Deploy to Hostinger
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: deploy-live
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -20,6 +21,7 @@ jobs:
           password: ${{ secrets.HOSTINGER_SSH_PASSWORD }}
           port: ${{ secrets.HOSTINGER_SSH_PORT }}
           script_stop: true
+          command_timeout: 10m
           script: |
             set -euo pipefail
             APP_DIR="${{ secrets.HOSTINGER_APP_DIR }}"
@@ -39,12 +41,14 @@ jobs:
             fi
             mkdir -p storage/Data storage/Invoices storage/logs
             chmod -R ug+rwx storage || true
-            # Idempotent data repairs
+            # Idempotent data repairs — never block deploy on a single repair
             if [ -d database/repairs ]; then
               for f in database/repairs/*.php; do
                 [ -f "$f" ] || continue
                 echo "Running repair: $f"
-                "$PHP_BIN" "$f"
+                if ! "$PHP_BIN" "$f"; then
+                  echo "WARN: repair failed (continuing): $f" >&2
+                fi
               done
             fi
             # Ensure web symlink
