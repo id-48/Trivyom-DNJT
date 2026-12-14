@@ -201,6 +201,19 @@ if (root) {
    * Lot no, Title, Company, Certificate (IGI), Amount INR textfield, Payment, Edit icon
    * Notes as chips under product
    */
+  function isGiftItem(item) {
+    return (
+      item?.auction_lot_id == null ||
+      item?.auction_lot_id === '' ||
+      String(item?.title || '') === 'Gift' ||
+      Number(item?.lot_no) >= 900000
+    );
+  }
+
+  function lotHeading(item) {
+    return isGiftItem(item) ? 'Gift' : `Lot ${String(item.lot_no)}`;
+  }
+
   function renderLotVariant(item, invoiceId) {
     const notes = item.notes
       ? `<span class="chip variant-lot__note">${escapeHtml(item.notes)}</span>`
@@ -211,6 +224,8 @@ if (root) {
       : '';
     const fulfillment = normalizeState(item.fulfillment_state);
     const showAmount = fulfillment === 'buy';
+    const gift = isGiftItem(item);
+    const lotLabel = lotHeading(item);
     // Buy list amount = user-entered company_price only (editable); empty → 0 placeholder
     const amountVal =
       showAmount &&
@@ -221,8 +236,8 @@ if (root) {
         : '0';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}" data-state="${fulfillment}">
       <div class="variant-lot__start">
-        <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
-        <span class="variant-lot__title">${escapeHtml(item.title || '—')}</span>
+        <strong class="variant-lot__lot">${escapeHtml(lotLabel)}</strong>
+        <span class="variant-lot__title">${escapeHtml(gift ? 'Gift diamond' : item.title || '—')}</span>
         <span class="chip chip--company">${escapeHtml(item.company_name || '—')}</span>
         ${cert}
         ${notes}
@@ -439,8 +454,8 @@ if (root) {
         const paid = item.payment_status === 'paid';
         return `<article class="master-edit__card" data-master-card data-item-id="${item.id}">
           <header class="master-edit__card-head">
-            <strong>Lot ${escapeHtml(String(item.lot_no))}</strong>
-            <span class="text-sm text-muted">${escapeHtml(item.title || '—')}${
+            <strong>${escapeHtml(lotHeading(item))}</strong>
+            <span class="text-sm text-muted">${escapeHtml(isGiftItem(item) ? 'Gift diamond' : item.title || '—')}${
               item.certificate_number ? ` · ${escapeHtml(item.certificate_number)}` : ''
             }</span>
           </header>
@@ -551,7 +566,7 @@ if (root) {
     const form = document.createElement('form');
     form.innerHTML = `
       <p class="text-sm text-muted" style="margin-bottom:12px">
-        <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '—')}
+        <strong>${escapeHtml(lotHeading(item))}</strong> · ${escapeHtml(isGiftItem(item) ? 'Gift diamond' : item.title || '—')}
         ${item.certificate_number ? ` · ${escapeHtml(item.certificate_number)}` : ''}
       </p>
       <div class="field">
@@ -585,7 +600,7 @@ if (root) {
     });
 
     await openDialog({
-      title: `Edit lot ${item.lot_no}`,
+      title: `Edit ${lotHeading(item)}`,
       body: form,
       onConfirm: async () => {
         const fd = new FormData(form);

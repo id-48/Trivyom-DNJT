@@ -163,13 +163,17 @@ final class DashboardController
             $paid = $pdo->query("SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'")->fetchColumn();
         }
 
-        // Gifts always count toward pending owed to companies
+        // Legacy gifts without invoice_item (new gifts land on invoice_items already)
         if ($from !== null && $to !== null) {
-            $giftStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE DATE(created_at) BETWEEN ? AND ?');
+            $giftStmt = $pdo->prepare(
+                'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL AND DATE(created_at) BETWEEN ? AND ?'
+            );
             $giftStmt->execute($invParams);
             $giftPending = $giftStmt->fetchColumn();
         } else {
-            $giftPending = $pdo->query('SELECT COALESCE(SUM(amount), 0) FROM gifts')->fetchColumn();
+            $giftPending = $pdo->query(
+                'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL'
+            )->fetchColumn();
         }
         $pending = Money::add(Money::normalize((string) $pending), Money::normalize((string) $giftPending));
 

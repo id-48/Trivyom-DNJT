@@ -64,6 +64,7 @@ final class SettlementController
                 LEFT JOIN (
                   SELECT company_id, COALESCE(SUM(amount), 0) AS gift_total
                   FROM gifts
+                  WHERE invoice_item_id IS NULL
                   GROUP BY company_id
                 ) gift ON gift.company_id = c.id
                 {$where}
@@ -93,6 +94,7 @@ final class SettlementController
     {
         $companyId = (int) $request->param('id');
         $q = trim((string) $request->query('q', ''));
+        GiftService::ensureTable(Db::pdo());
 
         $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\'';
         $params = [$companyId];
@@ -111,7 +113,7 @@ final class SettlementController
         }
 
         $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.invoice_id, i.bidcard_no, a.auction_no,
-                       COALESCE(al.title, al.final_title, CONCAT('Lot ', ii.lot_no)) AS title
+                       COALESCE(al.title, al.final_title, IF(ii.auction_lot_id IS NULL, 'Gift', NULL), CONCAT('Lot ', ii.lot_no)) AS title
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
                 JOIN auctions a ON a.id = i.auction_id

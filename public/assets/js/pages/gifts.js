@@ -180,7 +180,7 @@ if (root) {
             notes: notes || null,
           },
         });
-        toast('Gift saved', 'success');
+        toast('Gift saved — invoice me diamond entry add ho gayi', 'success');
         load();
       },
     });

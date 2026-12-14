@@ -99,7 +99,7 @@ final class InvoiceController
             $ids = array_map(static fn(array $row): int => (int) $row['id'], $invoices);
             $placeholders = implode(',', array_fill(0, count($ids), '?'));
             $itemSql = "SELECT ii.*, c.name AS company_name,
-                               COALESCE(al.title, al.final_title) AS title,
+                               COALESCE(al.title, al.final_title, IF(ii.auction_lot_id IS NULL, 'Gift', NULL)) AS title,
                                COALESCE(al.description, '') AS description
                         FROM invoice_items ii
                         LEFT JOIN companies c ON c.id = ii.company_id
@@ -310,7 +310,7 @@ final class InvoiceController
         }
         $stmt = $pdo->prepare(
             'SELECT ii.*, c.name AS company_name,
-                    COALESCE(al.title, al.final_title) AS title,
+                    COALESCE(al.title, al.final_title, IF(ii.auction_lot_id IS NULL, \'Gift\', NULL)) AS title,
                     COALESCE(al.description, \'\') AS description
              FROM invoice_items ii
              LEFT JOIN companies c ON c.id = ii.company_id
