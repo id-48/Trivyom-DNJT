@@ -32,9 +32,10 @@ final class SettlementService
         try {
             $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
             $params = array_merge([$companyId], $itemIds);
-            $sql = "SELECT id, company_price, payment_status, company_id, invoice_id
-                    FROM invoice_items
-                    WHERE company_id = ? AND id IN ({$placeholders})
+            $sql = "SELECT ii.id, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id, i.status AS invoice_status
+                    FROM invoice_items ii
+                    JOIN invoices i ON i.id = ii.invoice_id
+                    WHERE ii.company_id = ? AND ii.id IN ({$placeholders})
                     FOR UPDATE";
             $stmt = $pdo->prepare($sql);
             $stmt->execute($params);
@@ -49,6 +50,11 @@ final class SettlementService
             foreach ($rows as $row) {
                 if ($row['payment_status'] === 'paid') {
                     throw new \InvalidArgumentException('Lot already paid (item #' . $row['id'] . ')');
+                }
+                if (($row['invoice_status'] ?? '') !== 'paid') {
+                    throw new \InvalidArgumentException(
+                        'Invoice must be Paid before settling lot #' . $row['id']
+                    );
                 }
                 $total = Money::add($total, Money::normalize((string) ($row['company_price'] ?? '0')));
                 if ($firstInvoiceId === null && !empty($row['invoice_id'])) {

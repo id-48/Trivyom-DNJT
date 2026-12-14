@@ -131,7 +131,7 @@ final class DashboardController
             $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'unpaid' AND {$invDate} BETWEEN ? AND ?";
+                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid' AND {$invDate} BETWEEN ? AND ?";
             $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
@@ -140,15 +140,23 @@ final class DashboardController
                 FROM gifts g
                 LEFT JOIN invoices i ON i.id = g.invoice_id
                 WHERE g.invoice_item_id IS NULL
+                  AND (g.invoice_id IS NULL OR i.status = 'paid')
                   AND COALESCE(i.auction_date, DATE(g.created_at)) BETWEEN ? AND ?";
         } else {
             $unpaidSql = "SELECT COUNT(*) FROM invoices WHERE status = 'unpaid'";
             $unpaidParams = [];
             $receiptsSql = "SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid'";
             $surchargeSql = 'SELECT COALESCE(SUM(surcharge_total), 0) FROM invoices';
-            $pendingSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'unpaid'";
+            $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
+                FROM invoice_items ii
+                JOIN invoices i ON i.id = ii.invoice_id
+                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'";
             $paidSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'";
-            $giftSql = 'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL';
+            $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
+                FROM gifts g
+                LEFT JOIN invoices i ON i.id = g.invoice_id
+                WHERE g.invoice_item_id IS NULL
+                  AND (g.invoice_id IS NULL OR i.status = 'paid')";
         }
 
         $stmtU = $pdo->prepare($unpaidSql);

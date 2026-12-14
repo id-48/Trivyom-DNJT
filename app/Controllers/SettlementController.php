@@ -46,26 +46,28 @@ final class SettlementController
         $pages = max(1, (int) ceil($total / $perPage));
         $offset = ($page - 1) * $perPage;
 
-        // Totals = invoice lot company_price + gifts for that company
+        // Pending / settle only for lots on Paid invoices (client paid). Ordered on unpaid invoices stay out.
         $sql = "SELECT c.id, c.name,
-                  COALESCE(lot.total_amount, 0) + COALESCE(gift.gift_total, 0) AS total_amount,
+                  COALESCE(lot.paid_amount, 0) + COALESCE(lot.pending_amount, 0) + COALESCE(gift.gift_total, 0) AS total_amount,
                   COALESCE(lot.paid_amount, 0) AS paid_amount,
                   COALESCE(lot.pending_amount, 0) + COALESCE(gift.gift_total, 0) AS pending_amount,
                   COALESCE(gift.gift_total, 0) AS gift_amount
                 FROM companies c
                 LEFT JOIN (
-                  SELECT company_id,
-                         COALESCE(SUM(company_price), 0) AS total_amount,
-                         COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN company_price ELSE 0 END), 0) AS paid_amount,
-                         COALESCE(SUM(CASE WHEN payment_status = 'unpaid' THEN company_price ELSE 0 END), 0) AS pending_amount
-                  FROM invoice_items
-                  GROUP BY company_id
+                  SELECT ii.company_id,
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' AND i.status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS pending_amount
+                  FROM invoice_items ii
+                  JOIN invoices i ON i.id = ii.invoice_id
+                  GROUP BY ii.company_id
                 ) lot ON lot.company_id = c.id
                 LEFT JOIN (
-                  SELECT company_id, COALESCE(SUM(amount), 0) AS gift_total
-                  FROM gifts
-                  WHERE invoice_item_id IS NULL
-                  GROUP BY company_id
+                  SELECT g.company_id, COALESCE(SUM(g.amount), 0) AS gift_total
+                  FROM gifts g
+                  LEFT JOIN invoices i ON i.id = g.invoice_id
+                  WHERE g.invoice_item_id IS NULL
+                    AND (g.invoice_id IS NULL OR i.status = 'paid')
+                  GROUP BY g.company_id
                 ) gift ON gift.company_id = c.id
                 {$where}
                 ORDER BY c.name ASC
@@ -96,7 +98,8 @@ final class SettlementController
         $q = trim((string) $request->query('q', ''));
         GiftService::ensureTable(Db::pdo());
 
-        $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\'';
+        // Only unpaid-to-company lots whose invoice is already Paid (client paid)
+        $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\' AND i.status = \'paid\'';
         $params = [$companyId];
         if ($q !== '') {
             $where .= ' AND (
