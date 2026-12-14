@@ -89,7 +89,7 @@ try {
                 ? (string) $dbLot26['certificate_number']
                 : null,
             InvoiceService::defaultCompanyPrice('47.50'),
-            'USD',
+            'INR',
             'unpaid',
             'ordered',
         ]);

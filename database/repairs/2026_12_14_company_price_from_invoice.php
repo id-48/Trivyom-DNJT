@@ -16,7 +16,7 @@ $pdo = Db::pdo();
 
 $sql = "UPDATE invoice_items
         SET company_price = invoice_amount,
-            price_currency = 'USD'
+            price_currency = 'INR'
         WHERE (fulfillment_state IS NULL
                OR fulfillment_state = ''
                OR fulfillment_state = 'hold'

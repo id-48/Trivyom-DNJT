@@ -131,7 +131,7 @@ final class InvoiceService
                     $dbLot['company_id'] ?? null,
                     $dbLot['certificate_number'] ?? null,
                     self::defaultCompanyPrice($invoiceAmount),
-                    'USD',
+                    'INR',
                 ]);
             }
 

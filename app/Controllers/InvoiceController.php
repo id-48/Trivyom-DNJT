@@ -454,7 +454,7 @@ final class InvoiceController
             $companyId !== '' && $companyId !== null ? (int) $companyId : null,
             $cert !== null && $cert !== '' ? (string) $cert : null,
             $price !== null && $price !== '' ? Money::normalize((string) $price) : null,
-            $fulfillment === LotState::BUY ? 'INR' : 'USD',
+            'INR',
             $payment,
             $paidAt,
             $notesValue,

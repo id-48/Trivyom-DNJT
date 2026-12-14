@@ -39,11 +39,11 @@ $s = $stats ?? [];
     </div>
     <div class="card stat-card money-card money-card--pending">
         <p class="stat-card__label">Pending to companies</p>
-        <p class="stat-card__value money" data-stat-money="pending_to_companies"><?= e(money_format_usd($s['pending_to_companies'] ?? null)) ?></p>
+        <p class="stat-card__value money" data-stat-money-inr="pending_to_companies"><?= e(money_format_inr($s['pending_to_companies'] ?? null)) ?></p>
     </div>
     <div class="card stat-card money-card">
         <p class="stat-card__label">Settlement paid</p>
-        <p class="stat-card__value money text-success" data-stat-money="settlement_paid"><?= e(money_format_usd($s['settlement_paid'] ?? null)) ?></p>
+        <p class="stat-card__value money text-success" data-stat-money-inr="settlement_paid"><?= e(money_format_inr($s['settlement_paid'] ?? null)) ?></p>
     </div>
 </div>
 <script type="module" src="<?= e(asset('js/pages/dashboard.js')) ?>"></script>
