@@ -121,7 +121,7 @@ if (root) {
     function renderLotList() {
       const list = body.querySelector('[data-lot-list]');
       if (!itemsData.length) {
-        list.innerHTML = '<div class="search-select__empty">No lots to settle — invoice Paid hone ke baad unpaid company lots yahan aate hain</div>';
+        list.innerHTML = '<div class="search-select__empty">No Buy lots to settle — invoice Paid + lot State Buy + Amount enter ke baad yahan aate hain</div>';
         updateTotal();
         return;
       }

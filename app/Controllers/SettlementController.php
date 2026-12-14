@@ -8,6 +8,7 @@ use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
 use App\Services\GiftService;
+use App\Services\LotState;
 use App\Services\Money;
 use App\Services\SettlementService;
 use PDO;
@@ -55,8 +56,8 @@ final class SettlementController
                 FROM companies c
                 LEFT JOIN (
                   SELECT ii.company_id,
-                         COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
-                         COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' AND i.status = 'paid' THEN ii.company_price ELSE 0 END), 0) AS pending_amount
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' AND ii.fulfillment_state = 'buy' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' AND i.status = 'paid' AND ii.fulfillment_state = 'buy' THEN ii.company_price ELSE 0 END), 0) AS pending_amount
                   FROM invoice_items ii
                   JOIN invoices i ON i.id = ii.invoice_id
                   GROUP BY ii.company_id
@@ -98,8 +99,10 @@ final class SettlementController
         $q = trim((string) $request->query('q', ''));
         GiftService::ensureTable(Db::pdo());
 
-        // Only unpaid-to-company lots whose invoice is already Paid (client paid)
-        $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\' AND i.status = \'paid\'';
+        // Buy lots only — amount is user-entered (0 until they fill Amount on invoice)
+        LotState::ensureColumns(Db::pdo());
+        $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\' AND i.status = \'paid\'
+                  AND ii.fulfillment_state = \'buy\'';
         $params = [$companyId];
         if ($q !== '') {
             $where .= ' AND (
@@ -125,7 +128,18 @@ final class SettlementController
                 ORDER BY ii.lot_no ASC";
         $stmt = Db::pdo()->prepare($sql);
         $stmt->execute($params);
-        Response::json(true, $stmt->fetchAll(PDO::FETCH_ASSOC));
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$row) {
+            $amt = Money::normalize((string) ($row['company_price'] ?? '0'));
+            // Until user enters Buy amount, settlement shows 0
+            if (bccomp($amt, '0.00', 2) <= 0) {
+                $row['company_price'] = '0.00';
+            } else {
+                $row['company_price'] = $amt;
+            }
+        }
+        unset($row);
+        Response::json(true, $rows);
     }
 
     public function store(Request $request): void

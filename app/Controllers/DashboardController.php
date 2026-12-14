@@ -131,11 +131,13 @@ final class DashboardController
             $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid' AND {$invDate} BETWEEN ? AND ?";
+                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'
+                  AND ii.fulfillment_state = 'buy' AND {$invDate} BETWEEN ? AND ?";
             $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'paid' AND {$invDate} BETWEEN ? AND ?";
+                WHERE ii.payment_status = 'paid' AND ii.fulfillment_state = 'buy'
+                  AND {$invDate} BETWEEN ? AND ?";
             $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
                 FROM gifts g
                 LEFT JOIN invoices i ON i.id = g.invoice_id
@@ -150,8 +152,10 @@ final class DashboardController
             $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'";
-            $paidSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'";
+                WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'
+                  AND ii.fulfillment_state = 'buy'";
+            $paidSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items
+                WHERE payment_status = 'paid' AND fulfillment_state = 'buy'";
             $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
                 FROM gifts g
                 LEFT JOIN invoices i ON i.id = g.invoice_id

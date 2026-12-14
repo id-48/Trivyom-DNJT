@@ -178,7 +178,7 @@ final class InvoiceController
                     'company_id' => $dbLot['company_id'] ?? null,
                     'company_name' => $companyName,
                     'found' => $dbLot !== null,
-                    'company_price' => InvoiceService::defaultCompanyPrice((string) $lot['invoice_amount']),
+                    'company_price' => InvoiceService::defaultCompanyPrice(),
                 ];
             }
             $parsed['lots_preview'] = $previewLots;
@@ -385,9 +385,9 @@ final class InvoiceController
             } elseif ($prevFulfillment !== LotState::BUY) {
                 $price = '0';
             }
-        } elseif ($prevFulfillment === LotState::BUY && $fulfillment !== LotState::BUY && !$request->has('company_price')) {
-            // Leaving Buy → restore invoice line amount for settlement
-            $price = $item['invoice_amount'] ?? $price;
+        } elseif ($fulfillment !== LotState::BUY) {
+            // Settlement amount only applies in Buy — otherwise always 0
+            $price = '0';
         }
 
         if ($payment !== null && $payment !== '' && !in_array($payment, ['paid', 'unpaid'], true)) {

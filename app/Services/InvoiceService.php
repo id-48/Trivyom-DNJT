@@ -9,19 +9,12 @@ use PDO;
 final class InvoiceService
 {
     /**
-     * Settlement / company amount = invoice PDF line amount (not Final-sheet Price Base).
-     * Buy state overrides this to 0 until the user enters a price.
+     * Company settlement amount starts at 0.
+     * Only Buy state + user-entered Amount field sets a real company_price.
      */
-    public static function defaultCompanyPrice(null|string|array $invoiceAmountOrLot = null): ?string
+    public static function defaultCompanyPrice(null|string|array $unused = null): string
     {
-        // Legacy callers passed auction_lot row — ignore Price Base; amount comes from invoice.
-        if (is_array($invoiceAmountOrLot)) {
-            return null;
-        }
-        if ($invoiceAmountOrLot === null || $invoiceAmountOrLot === '') {
-            return null;
-        }
-        return Money::normalize((string) $invoiceAmountOrLot);
+        return '0.00';
     }
 
     /**
@@ -120,17 +113,16 @@ final class InvoiceService
             foreach ($parsed['lots'] as $lot) {
                 $lotLookup->execute([$auctionId, $lot['lot_no']]);
                 $dbLot = $lotLookup->fetch(PDO::FETCH_ASSOC) ?: null;
-                $invoiceAmount = Money::normalize((string) $lot['invoice_amount']);
                 $itemIns->execute([
                     $invoiceId,
                     $dbLot['id'] ?? null,
                     $lot['lot_no'],
                     $lot['qty'] ?? 1,
-                    $invoiceAmount,
+                    Money::normalize((string) $lot['invoice_amount']),
                     $dbLot['start_bid'] ?? null,
                     $dbLot['company_id'] ?? null,
                     $dbLot['certificate_number'] ?? null,
-                    self::defaultCompanyPrice($invoiceAmount),
+                    self::defaultCompanyPrice(),
                     'INR',
                 ]);
             }

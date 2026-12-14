@@ -32,7 +32,9 @@ final class SettlementService
         try {
             $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
             $params = array_merge([$companyId], $itemIds);
-            $sql = "SELECT ii.id, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id, i.status AS invoice_status
+            LotState::ensureColumns($pdo);
+            $sql = "SELECT ii.id, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id,
+                           ii.fulfillment_state, i.status AS invoice_status
                     FROM invoice_items ii
                     JOIN invoices i ON i.id = ii.invoice_id
                     WHERE ii.company_id = ? AND ii.id IN ({$placeholders})
@@ -56,7 +58,18 @@ final class SettlementService
                         'Invoice must be Paid before settling lot #' . $row['id']
                     );
                 }
-                $total = Money::add($total, Money::normalize((string) ($row['company_price'] ?? '0')));
+                if (LotState::normalize((string) ($row['fulfillment_state'] ?? '')) !== LotState::BUY) {
+                    throw new \InvalidArgumentException(
+                        'Only Buy lots can be settled (item #' . $row['id'] . ')'
+                    );
+                }
+                $amount = Money::normalize((string) ($row['company_price'] ?? '0'));
+                if (bccomp($amount, '0.00', 2) <= 0) {
+                    throw new \InvalidArgumentException(
+                        'Enter Buy amount on the invoice lot before settling (item #' . $row['id'] . ')'
+                    );
+                }
+                $total = Money::add($total, $amount);
                 if ($firstInvoiceId === null && !empty($row['invoice_id'])) {
                     $firstInvoiceId = (int) $row['invoice_id'];
                 }
