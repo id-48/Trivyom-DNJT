@@ -370,11 +370,22 @@ final class InvoiceController
         $price = $request->has('company_price') ? $request->input('company_price') : $item['company_price'];
         $payment = $request->has('payment_status') ? $request->input('payment_status') : $item['payment_status'];
         $notes = $request->has('notes') ? $request->input('notes') : $item['notes'];
+        $prevFulfillment = LotState::normalize((string) ($item['fulfillment_state'] ?? LotState::ORDERED));
         $fulfillment = LotState::normalize(
             $request->has('fulfillment_state')
                 ? (string) $request->input('fulfillment_state', '')
-                : (string) ($item['fulfillment_state'] ?? LotState::ORDERED)
+                : $prevFulfillment
         );
+
+        // Buy: amount is user-entered (default 0) — never keep invoice Price Base on first Buy switch
+        if ($fulfillment === LotState::BUY) {
+            if ($request->has('company_price')) {
+                $rawPrice = $request->input('company_price');
+                $price = ($rawPrice === null || $rawPrice === '') ? '0' : $rawPrice;
+            } elseif ($prevFulfillment !== LotState::BUY) {
+                $price = '0';
+            }
+        }
 
         if ($payment !== null && $payment !== '' && !in_array($payment, ['paid', 'unpaid'], true)) {
             Response::json(false, null, 'Invalid payment status', null, 422);

@@ -209,12 +209,16 @@ if (root) {
     const cert = item.certificate_number
       ? `<span class="chip chip--cert">${escapeHtml(item.certificate_number)}</span>`
       : '';
-    const amountVal =
-      item.company_price !== null && item.company_price !== undefined && String(item.company_price) !== ''
-        ? String(item.company_price)
-        : '';
     const fulfillment = normalizeState(item.fulfillment_state);
     const showAmount = fulfillment === 'buy';
+    // Buy list amount = user-entered company_price only (editable); empty → 0 placeholder
+    const amountVal =
+      showAmount &&
+      item.company_price !== null &&
+      item.company_price !== undefined &&
+      String(item.company_price) !== ''
+        ? String(item.company_price)
+        : '0';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}" data-state="${fulfillment}">
       <div class="variant-lot__start">
         <strong class="variant-lot__lot">Lot ${escapeHtml(String(item.lot_no))}</strong>
@@ -223,9 +227,8 @@ if (root) {
         ${cert}
         ${notes}
         <input class="input input--amount" type="text" inputmode="decimal" autocomplete="off"
-          data-amount-item="${item.id}" value="${escapeHtml(amountVal)}"
-          placeholder="0.00" data-no-expand aria-label="Amount"
-          ${showAmount ? '' : 'hidden'} />
+          data-amount-item="${item.id}" data-no-expand value="${escapeHtml(showAmount ? amountVal : '0')}"
+          placeholder="0" aria-label="Buy amount" ${showAmount ? '' : 'hidden'} />
       </div>
       <div class="variant-lot__end" data-no-expand>
         ${stateChip(fulfillment)}
@@ -240,28 +243,48 @@ if (root) {
     </div>`;
   }
 
+  function buyAmountInput(buyBlock) {
+    return buyBlock?.querySelector('input[name="company_price"], input[data-buy-price]');
+  }
+
   function wireStateSelect(rootEl) {
     const wrap = rootEl.querySelector('[data-state-select]');
     if (!wrap) return;
     const select = wrap.querySelector('select');
     const dot = wrap.querySelector('[data-state-dot]');
     const buyBlock = rootEl.querySelector('[data-buy-amount]');
-    const sync = () => {
-      const meta = stateMeta(select.value);
+    let prev = normalizeState(select?.value || 'ordered');
+    const sync = (fromChange = false) => {
+      const next = normalizeState(select?.value || 'ordered');
+      const meta = stateMeta(next);
       if (dot) dot.style.background = meta.color;
-      if (buyBlock) buyBlock.hidden = select.value !== 'buy';
+      if (buyBlock) {
+        buyBlock.hidden = next !== 'buy';
+        const input = buyAmountInput(buyBlock);
+        if (input) {
+          input.readOnly = false;
+          input.disabled = false;
+          // Buy pe invoice/price-base mat dikhao — user enter kare, default 0
+          if (fromChange && next === 'buy' && prev !== 'buy') {
+            input.value = '0';
+          }
+        }
+      }
+      prev = next;
     };
-    select?.addEventListener('change', sync);
-    sync();
+    select?.addEventListener('change', () => sync(true));
+    sync(false);
   }
 
-  function stateFieldHtml(selected, { buyAmount = '' } = {}) {
+  function stateFieldHtml(selected, { buyAmount = '0' } = {}) {
     const cur = stateMeta(selected || 'ordered');
     const isBuy = normalizeState(selected) === 'buy';
+    const amount = buyAmount === '' || buyAmount == null ? '0' : String(buyAmount);
     const buyField = `<div class="field" data-buy-amount ${isBuy ? '' : 'hidden'}>
         <label class="field__label">Amount</label>
-        <input class="input" name="company_price" inputmode="decimal" autocomplete="off"
-          value="${escapeHtml(buyAmount)}" placeholder="0.00" />
+        <input class="input" name="company_price" data-buy-price type="text" inputmode="decimal"
+          autocomplete="off" value="${escapeHtml(isBuy ? amount : '0')}" placeholder="0"
+          aria-label="Buy amount" />
       </div>`;
     return `<div class="field">
       <label class="field__label">State</label>
@@ -270,6 +293,16 @@ if (root) {
         <select class="select" name="fulfillment_state">${stateSelectOptions(selected || 'ordered')}</select>
       </div>
     </div>${buyField}`;
+  }
+
+  /** Buy amount: blank → 0 (never invoice price-base). */
+  function parseBuyAmount(raw) {
+    const cleaned = String(raw ?? '')
+      .trim()
+      .replace(/[^0-9.]/g, '');
+    if (cleaned === '' || cleaned === '.') return '0';
+    const parts = cleaned.split('.');
+    return parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : parts[0];
   }
 
   function assertDispatchAllowed(fulfillment, item) {
@@ -282,25 +315,29 @@ if (root) {
 
   function wireAmountInputs(scope) {
     scope.querySelectorAll('[data-amount-item]').forEach((input) => {
+      if (input.dataset.amountWired === '1') return;
+      input.dataset.amountWired = '1';
+      input.readOnly = false;
+      input.disabled = false;
       let timer;
       const save = async () => {
         const id = input.getAttribute('data-amount-item');
-        let raw = String(input.value || '').trim().replace(/[^0-9.]/g, '');
-        // keep only first decimal point
-        const parts = raw.split('.');
-        raw = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : parts[0];
+        const raw = parseBuyAmount(input.value);
         input.value = raw;
         try {
           await api(`/api/invoice-items/${id}`, {
             method: 'PATCH',
-            json: { company_price: raw === '' ? null : raw },
+            json: { company_price: raw },
           });
           const cached = itemCache.get(String(id));
-          if (cached) cached.company_price = raw === '' ? null : raw;
+          if (cached) cached.company_price = raw;
         } catch (err) {
           toast(err.message, 'error');
         }
       };
+      // Expand-row clicks must not steal focus from Buy amount
+      input.addEventListener('pointerdown', (e) => e.stopPropagation());
+      input.addEventListener('click', (e) => e.stopPropagation());
       input.addEventListener('input', () => {
         input.value = String(input.value || '').replace(/[^0-9.]/g, '');
       });
@@ -391,10 +428,14 @@ if (root) {
     shell.innerHTML = items
       .map((item) => {
         const fulfillment = normalizeState(item.fulfillment_state);
-        const amountVal =
-          item.company_price !== null && item.company_price !== undefined && String(item.company_price) !== ''
+        // Already Buy → show saved user amount; otherwise Buy field starts at 0 (not invoice price)
+        const buyAmount =
+          fulfillment === 'buy' &&
+          item.company_price !== null &&
+          item.company_price !== undefined &&
+          String(item.company_price) !== ''
             ? String(item.company_price)
-            : '';
+            : '0';
         const paid = item.payment_status === 'paid';
         return `<article class="master-edit__card" data-master-card data-item-id="${item.id}">
           <header class="master-edit__card-head">
@@ -407,7 +448,7 @@ if (root) {
             <label class="field__label">Company</label>
             <div data-company-select></div>
           </div>
-          ${stateFieldHtml(fulfillment, { buyAmount: amountVal })}
+          ${stateFieldHtml(fulfillment, { buyAmount })}
           <div class="field">
             <label class="field__label">Payment</label>
             <select class="select" name="payment_status">
@@ -474,10 +515,9 @@ if (root) {
             payment_status,
           };
           if (fulfillment_state === 'buy') {
-            const price = String(card.querySelector('[name="company_price"]')?.value || '')
-              .trim()
-              .replace(/[^0-9.]/g, '');
-            payload.company_price = price === '' ? null : price;
+            payload.company_price = parseBuyAmount(
+              card.querySelector('[name="company_price"]')?.value
+            );
           }
           await api(`/api/invoice-items/${id}`, { method: 'PATCH', json: payload });
         }
@@ -485,6 +525,19 @@ if (root) {
         load();
       },
     });
+  }
+
+  function buyAmountForItem(item) {
+    const fulfillment = normalizeState(item.fulfillment_state || 'ordered');
+    if (
+      fulfillment === 'buy' &&
+      item.company_price !== null &&
+      item.company_price !== undefined &&
+      String(item.company_price) !== ''
+    ) {
+      return String(item.company_price);
+    }
+    return '0';
   }
 
   async function openItemEdit(itemId, invoiceId) {
@@ -506,7 +559,7 @@ if (root) {
         <div data-company-select></div>
       </div>
       ${stateFieldHtml(item.fulfillment_state || 'ordered', {
-        buyAmount: item.company_price != null ? String(item.company_price) : '',
+        buyAmount: buyAmountForItem(item),
       })}
       <div class="field"><label class="field__label">Notes</label>
         <textarea class="textarea" name="notes" placeholder="Shown as chip under product">${escapeHtml(item.notes || '')}</textarea></div>
@@ -548,8 +601,7 @@ if (root) {
           fulfillment_state,
         };
         if (fulfillment_state === 'buy') {
-          const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
-          payload.company_price = price === '' ? null : price;
+          payload.company_price = parseBuyAmount(fd.get('company_price'));
         }
         await api(`/api/invoice-items/${itemId}`, {
           method: 'PATCH',
@@ -569,7 +621,7 @@ if (root) {
         Cert ${escapeHtml(item.certificate_number || '—')} · Auction #${escapeHtml(String(item.auction_no || ''))}
       </p>
       ${stateFieldHtml(item.fulfillment_state || 'ordered', {
-        buyAmount: item.company_price != null ? String(item.company_price) : '',
+        buyAmount: buyAmountForItem(item),
       })}
     `;
     wireStateSelect(form);
@@ -585,8 +637,7 @@ if (root) {
         }
         const payload = { fulfillment_state };
         if (fulfillment_state === 'buy') {
-          const price = String(fd.get('company_price') || '').trim().replace(/[^0-9.]/g, '');
-          payload.company_price = price === '' ? null : price;
+          payload.company_price = parseBuyAmount(fd.get('company_price'));
         }
         await api(`/api/invoice-items/${item.id}`, {
           method: 'PATCH',
