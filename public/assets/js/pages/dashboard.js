@@ -73,7 +73,7 @@ if (root) {
   filterBtn?.addEventListener('click', async () => {
     const picked = await openDateFilterSheet({
       mode: 'presets',
-      title: 'Filter by date',
+      title: 'Filter by invoice date',
       preset: filter.preset === 'all' ? 'today' : filter.preset,
       from: filter.from,
       to: filter.to,

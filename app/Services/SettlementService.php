@@ -9,7 +9,7 @@ use PDO;
 final class SettlementService
 {
     /**
-     * Mark selected company lots paid using each item's company_price (INR).
+     * Mark selected company lots paid using each item's company_price (invoice amount / Buy entry).
      *
      * @param list<int> $itemIds
      * @return array{settlement_id:int,total_amount:string}

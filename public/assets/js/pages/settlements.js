@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatMoneyInr } from '../core.js';
+import { api, escapeHtml, formatMoney } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
 import { openDialog } from '../ui/dialog.js';
@@ -30,20 +30,20 @@ if (root) {
         tableBody.innerHTML = `<tr><td colspan="5">${emptyStateHtml({
           icon: 'wallet',
           title: 'No companies',
-          text: 'Add companies and set INR amounts on invoice lots.',
+          text: 'Add companies — lot amounts come from the invoice (Buy amounts are entered manually).',
         })}</td></tr>`;
       } else {
         tableBody.innerHTML = rows
           .map(
             (row) => `<tr class="settlement-row" data-company-id="${row.id}">
             <td data-label="Company"><span class="chip">${escapeHtml(row.name)}</span></td>
-            <td data-label="Total" class="money">${formatMoneyInr(row.total_amount)}${
+            <td data-label="Total" class="money">${formatMoney(row.total_amount)}${
               parseFloat(row.gift_amount) > 0
-                ? `<div class="text-sm text-muted">incl. gift ${formatMoneyInr(row.gift_amount)}</div>`
+                ? `<div class="text-sm text-muted">incl. gift ${formatMoney(row.gift_amount)}</div>`
                 : ''
             }</td>
-            <td data-label="Paid" class="money text-success">${formatMoneyInr(row.paid_amount)}</td>
-            <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoneyInr(row.pending_amount)}</td>
+            <td data-label="Paid" class="money text-success">${formatMoney(row.paid_amount)}</td>
+            <td data-label="Pending" class="money ${parseFloat(row.pending_amount) > 0 ? 'text-warn' : ''}">${formatMoney(row.pending_amount)}</td>
             <td data-label="">
               <button type="button" class="btn btn-outline" data-settle="${row.id}">Settle</button>
             </td>
@@ -82,7 +82,7 @@ if (root) {
         </div>
         <input class="input" data-lot-search placeholder="Search title, auction, lot…" style="margin-bottom:8px" autocomplete="off" />
         <div class="check-list check-list--tall" data-lot-list><div class="skeleton skeleton-row"></div></div>
-        <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>₹0.00</strong></p>
+        <p class="field__hint" style="margin-top:12px">Selected total: <strong data-selected-total>$0.00</strong></p>
       </div>
     `;
 
@@ -115,7 +115,7 @@ if (root) {
           sum += parseFloat(item.company_price) || 0;
         }
       });
-      body.querySelector('[data-selected-total]').textContent = formatMoneyInr(sum);
+      body.querySelector('[data-selected-total]').textContent = formatMoney(sum);
     }
 
     function renderLotList() {
@@ -132,7 +132,7 @@ if (root) {
           <span>
             <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '')}<br />
             <span class="text-sm text-muted">Auction #${escapeHtml(String(item.auction_no))} · Bidcard ${escapeHtml(item.bidcard_no || '')}</span><br />
-            <span class="money">${formatMoneyInr(item.company_price)}</span>
+            <span class="money">${formatMoney(item.company_price)}</span>
           </span>
         </label>`
         )

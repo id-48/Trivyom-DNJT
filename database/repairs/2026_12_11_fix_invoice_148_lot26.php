@@ -88,8 +88,8 @@ try {
             $dbLot26['certificate_number'] !== null && $dbLot26['certificate_number'] !== ''
                 ? (string) $dbLot26['certificate_number']
                 : null,
-            InvoiceService::defaultCompanyPrice($dbLot26),
-            'INR',
+            InvoiceService::defaultCompanyPrice('47.50'),
+            'USD',
             'unpaid',
             'ordered',
         ]);

@@ -83,98 +83,97 @@ final class DashboardController
         return $from <= $to ? [$from, $to] : [$to, $from];
     }
 
+    /** Invoice date from PDF (auction_date), fallback upload day. */
+    private function invoiceDateSql(string $alias = 'i'): string
+    {
+        return "COALESCE({$alias}.auction_date, DATE({$alias}.created_at))";
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function computeStats(PDO $pdo, ?string $from, ?string $to): array
     {
         GiftService::ensureTable($pdo);
+        $invDate = $this->invoiceDateSql('i');
+        $filtered = $from !== null && $to !== null;
 
-        $invWhere = '';
-        $invParams = [];
-        if ($from !== null && $to !== null) {
-            $invWhere = ' WHERE DATE(created_at) BETWEEN ? AND ?';
-            $invParams = [$from, $to];
-        }
-
-        $auctionsSql = 'SELECT COUNT(*) FROM auctions';
-        $companiesSql = 'SELECT COUNT(*) FROM companies';
-        $auctionParams = [];
-        $companyParams = [];
-        if ($from !== null && $to !== null) {
-            $auctionsSql .= ' WHERE DATE(created_at) BETWEEN ? AND ?';
-            $companiesSql .= ' WHERE DATE(created_at) BETWEEN ? AND ?';
-            $auctionParams = [$from, $to];
-            $companyParams = [$from, $to];
+        if ($filtered) {
+            $auctionsSql = "SELECT COUNT(DISTINCT a.id)
+                FROM auctions a
+                JOIN invoices i ON i.auction_id = a.id
+                WHERE {$invDate} BETWEEN ? AND ?";
+            $companiesSql = "SELECT COUNT(DISTINCT c.id)
+                FROM companies c
+                JOIN invoice_items ii ON ii.company_id = c.id
+                JOIN invoices i ON i.id = ii.invoice_id
+                WHERE {$invDate} BETWEEN ? AND ?";
+            $rangeParams = [$from, $to];
+        } else {
+            $auctionsSql = 'SELECT COUNT(*) FROM auctions';
+            $companiesSql = 'SELECT COUNT(*) FROM companies';
+            $rangeParams = [];
         }
 
         $stmtA = $pdo->prepare($auctionsSql);
-        $stmtA->execute($auctionParams);
+        $stmtA->execute($rangeParams);
         $auctions = (int) $stmtA->fetchColumn();
 
         $stmtC = $pdo->prepare($companiesSql);
-        $stmtC->execute($companyParams);
+        $stmtC->execute($rangeParams);
         $companies = (int) $stmtC->fetchColumn();
 
-        $unpaidSql = "SELECT COUNT(*) FROM invoices{$invWhere}";
-        if ($invWhere === '') {
+        if ($filtered) {
+            $unpaidSql = "SELECT COUNT(*) FROM invoices i WHERE i.status = 'unpaid' AND {$invDate} BETWEEN ? AND ?";
+            $unpaidParams = $rangeParams;
+            $receiptsSql = "SELECT COALESCE(SUM(i.receipts_total), 0) FROM invoices i WHERE i.status = 'paid' AND {$invDate} BETWEEN ? AND ?";
+            $surchargeSql = "SELECT COALESCE(SUM(i.surcharge_total), 0) FROM invoices i WHERE {$invDate} BETWEEN ? AND ?";
+            $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
+                FROM invoice_items ii
+                JOIN invoices i ON i.id = ii.invoice_id
+                WHERE ii.payment_status = 'unpaid' AND {$invDate} BETWEEN ? AND ?";
+            $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0)
+                FROM invoice_items ii
+                JOIN invoices i ON i.id = ii.invoice_id
+                WHERE ii.payment_status = 'paid' AND {$invDate} BETWEEN ? AND ?";
+            $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
+                FROM gifts g
+                LEFT JOIN invoices i ON i.id = g.invoice_id
+                WHERE g.invoice_item_id IS NULL
+                  AND COALESCE(i.auction_date, DATE(g.created_at)) BETWEEN ? AND ?";
+        } else {
             $unpaidSql = "SELECT COUNT(*) FROM invoices WHERE status = 'unpaid'";
             $unpaidParams = [];
-        } else {
-            $unpaidSql = "SELECT COUNT(*) FROM invoices WHERE status = 'unpaid' AND DATE(created_at) BETWEEN ? AND ?";
-            $unpaidParams = $invParams;
+            $receiptsSql = "SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid'";
+            $surchargeSql = 'SELECT COALESCE(SUM(surcharge_total), 0) FROM invoices';
+            $pendingSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'unpaid'";
+            $paidSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'";
+            $giftSql = 'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL';
         }
+
         $stmtU = $pdo->prepare($unpaidSql);
         $stmtU->execute($unpaidParams);
         $unpaidInvoices = (int) $stmtU->fetchColumn();
 
-        // Total receipts = paid invoices only (manual paid copies settlement → receipts_total)
-        if ($invWhere !== '') {
-            $receiptsSql = "SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid' AND DATE(created_at) BETWEEN ? AND ?";
-            $stmtR = $pdo->prepare($receiptsSql);
-            $stmtR->execute($invParams);
-        } else {
-            $stmtR = $pdo->query("SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid'");
-        }
+        $stmtR = $pdo->prepare($receiptsSql);
+        $stmtR->execute($filtered ? $rangeParams : []);
         $receipts = $stmtR->fetchColumn();
 
-        $surchargeSql = 'SELECT COALESCE(SUM(surcharge_total), 0) FROM invoices' . ($invWhere !== '' ? $invWhere : '');
         $stmtS = $pdo->prepare($surchargeSql);
-        $stmtS->execute($invParams);
+        $stmtS->execute($filtered ? $rangeParams : []);
         $surcharge = $stmtS->fetchColumn();
 
-        if ($from !== null && $to !== null) {
-            $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
-                FROM invoice_items ii
-                JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'unpaid' AND DATE(i.created_at) BETWEEN ? AND ?";
-            $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0)
-                FROM invoice_items ii
-                JOIN invoices i ON i.id = ii.invoice_id
-                WHERE ii.payment_status = 'paid' AND DATE(i.created_at) BETWEEN ? AND ?";
-            $stmtP = $pdo->prepare($pendingSql);
-            $stmtP->execute($invParams);
-            $pending = $stmtP->fetchColumn();
-            $stmtPaid = $pdo->prepare($paidSql);
-            $stmtPaid->execute($invParams);
-            $paid = $stmtPaid->fetchColumn();
-        } else {
-            $pending = $pdo->query("SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'unpaid'")->fetchColumn();
-            $paid = $pdo->query("SELECT COALESCE(SUM(company_price), 0) FROM invoice_items WHERE payment_status = 'paid'")->fetchColumn();
-        }
+        $stmtP = $pdo->prepare($pendingSql);
+        $stmtP->execute($filtered ? $rangeParams : []);
+        $pending = $stmtP->fetchColumn();
 
-        // Legacy gifts without invoice_item (new gifts land on invoice_items already)
-        if ($from !== null && $to !== null) {
-            $giftStmt = $pdo->prepare(
-                'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL AND DATE(created_at) BETWEEN ? AND ?'
-            );
-            $giftStmt->execute($invParams);
-            $giftPending = $giftStmt->fetchColumn();
-        } else {
-            $giftPending = $pdo->query(
-                'SELECT COALESCE(SUM(amount), 0) FROM gifts WHERE invoice_item_id IS NULL'
-            )->fetchColumn();
-        }
+        $stmtPaid = $pdo->prepare($paidSql);
+        $stmtPaid->execute($filtered ? $rangeParams : []);
+        $paid = $stmtPaid->fetchColumn();
+
+        $giftStmt = $pdo->prepare($giftSql);
+        $giftStmt->execute($filtered ? $rangeParams : []);
+        $giftPending = $giftStmt->fetchColumn();
         $pending = Money::add(Money::normalize((string) $pending), Money::normalize((string) $giftPending));
 
         return [

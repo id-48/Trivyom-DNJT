@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatDate, formatMoneyInr } from '../core.js';
+import { api, escapeHtml, formatDate, formatMoney } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog } from '../ui/dialog.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
@@ -43,7 +43,7 @@ if (root) {
                 ${row.bidcard_no ? `<div class="text-sm text-muted">Bidcard ${escapeHtml(row.bidcard_no)}</div>` : ''}
               </td>
               <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(row.company_name || '—')}</span></td>
-              <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
+              <td data-label="Amount" class="money">${formatMoney(row.amount)}</td>
               <td data-label="Notes">${escapeHtml(row.notes || '—')}</td>
               <td data-label="Date">${escapeHtml(formatDate(row.created_at))}</td>
             </tr>`
