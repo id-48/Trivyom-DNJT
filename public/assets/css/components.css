@@ -994,6 +994,65 @@
   color: var(--ink-2);
 }
 
+.auction-group__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.auction-group__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.auction-group__client-unpaid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--chip-line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.75rem;
+}
+
+.auction-group__client-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.auction-group__add-amount {
+  color: #9a3412;
+  background: #fff7ed;
+  border-color: #fed7aa;
+  font-weight: 600;
+}
+
+.variant-lot__amount {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
 .auction-group__toggle {
   flex-shrink: 0;
   transition: transform 160ms ease;

@@ -1,4 +1,4 @@
-import { api, baseUrl, escapeHtml, formatMoney } from '../core.js';
+import { api, baseUrl, escapeHtml, formatMoney, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
@@ -60,7 +60,6 @@ if (root) {
         listEl.innerHTML = renderAuctionGroups(rows);
         bindAuctionGroups(listEl);
         bindExpandRows(listEl);
-        wireAmountInputs(listEl);
         renderPagination(paginationEl, {
           page: meta.page || state.page,
           perPage: meta.per_page || state.per_page,
@@ -94,6 +93,21 @@ if (root) {
         const paid = invoices.filter((i) => i.status === 'paid').length;
         const unpaid = invoices.length - paid;
         const lotCount = invoices.reduce((n, inv) => n + ((inv.items || []).length), 0);
+        const unpaidClients = invoices
+          .filter((inv) => inv.status !== 'paid')
+          .map(
+            (inv) =>
+              `<span class="auction-group__client-unpaid"><span class="auction-group__client-name">${escapeHtml(
+                inv.client_name || '—'
+              )}</span><span class="badge badge--unpaid">Unpaid</span></span>`
+          )
+          .join('');
+        const needsAmount = invoices.some((inv) =>
+          (inv.items || []).some((item) => lotNeedsAmount(item))
+        );
+        const addAmountTag = needsAmount
+          ? '<span class="chip auction-group__add-amount">Add amount</span>'
+          : '';
         return `<section class="auction-group" data-auction-group aria-expanded="false">
           <header class="auction-group__head" data-auction-toggle>
             <div class="auction-group__main">
@@ -102,9 +116,15 @@ if (root) {
                 paid ? ` · ${paid} paid` : ''
               }${unpaid ? ` · ${unpaid} unpaid` : ''}</p>
             </div>
-            <button type="button" class="btn btn-icon btn-outline auction-group__toggle" aria-label="Toggle invoices" data-no-expand>
-              <svg class="icon icon--sm"><use href="#icon-chevron-down"></use></svg>
-            </button>
+            <div class="auction-group__end">
+              <div class="auction-group__tags">
+                ${unpaidClients}
+                ${addAmountTag}
+              </div>
+              <button type="button" class="btn btn-icon btn-outline auction-group__toggle" aria-label="Toggle invoices" data-no-expand>
+                <svg class="icon icon--sm"><use href="#icon-chevron-down"></use></svg>
+              </button>
+            </div>
           </header>
           <div class="auction-group__body">
             <div class="auction-group__invoices">
@@ -214,6 +234,21 @@ if (root) {
     return isGiftItem(item) ? 'Gift' : `Lot ${String(item.lot_no)}`;
   }
 
+  /** Buy and later states keep the entered company amount visible. */
+  function keepsBuyAmount(state) {
+    const s = normalizeState(state);
+    return s === 'buy' || s === 'ready_for_ship' || s === 'dispatched';
+  }
+
+  function amountNumber(item) {
+    const n = Number(item?.company_price);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function lotNeedsAmount(item) {
+    return keepsBuyAmount(item?.fulfillment_state) && amountNumber(item) <= 0;
+  }
+
   function renderLotVariant(item, invoiceId) {
     const notes = item.notes
       ? `<span class="chip variant-lot__note">${escapeHtml(item.notes)}</span>`
@@ -223,17 +258,14 @@ if (root) {
       ? `<span class="chip chip--cert">${escapeHtml(item.certificate_number)}</span>`
       : '';
     const fulfillment = normalizeState(item.fulfillment_state);
-    const showAmount = fulfillment === 'buy';
+    const showAmount = keepsBuyAmount(fulfillment) || amountNumber(item) > 0;
     const gift = isGiftItem(item);
     const lotLabel = lotHeading(item);
-    // Buy list amount = user-entered company_price only (editable); empty → 0 placeholder
-    const amountVal =
-      showAmount &&
-      item.company_price !== null &&
-      item.company_price !== undefined &&
-      String(item.company_price) !== ''
-        ? String(item.company_price)
-        : '0';
+    const amountDisplay = showAmount
+      ? `<span class="variant-lot__amount money" aria-label="Amount">${escapeHtml(
+          formatMoneyInr(amountNumber(item))
+        )}</span>`
+      : '';
     return `<div class="variant-lot" data-item-id="${item.id}" data-invoice-id="${invoiceId}" data-state="${fulfillment}">
       <div class="variant-lot__start">
         <strong class="variant-lot__lot">${escapeHtml(lotLabel)}</strong>
@@ -241,9 +273,7 @@ if (root) {
         <span class="chip chip--company">${escapeHtml(item.company_name || '—')}</span>
         ${cert}
         ${notes}
-        <input class="input input--amount" type="text" inputmode="decimal" autocomplete="off"
-          data-amount-item="${item.id}" data-no-expand value="${escapeHtml(showAmount ? amountVal : '0')}"
-          placeholder="0" aria-label="Buy amount" ${showAmount ? '' : 'hidden'} />
+        ${amountDisplay}
       </div>
       <div class="variant-lot__end" data-no-expand>
         ${stateChip(fulfillment)}
@@ -274,13 +304,13 @@ if (root) {
       const meta = stateMeta(next);
       if (dot) dot.style.background = meta.color;
       if (buyBlock) {
-        buyBlock.hidden = next !== 'buy';
+        buyBlock.hidden = !keepsBuyAmount(next);
         const input = buyAmountInput(buyBlock);
         if (input) {
           input.readOnly = false;
           input.disabled = false;
-          // Buy pe invoice/price-base mat dikhao — user enter kare, default 0
-          if (fromChange && next === 'buy' && prev !== 'buy') {
+          // Switching into Buy from an earlier state starts at 0; later states keep saved amount
+          if (fromChange && next === 'buy' && !keepsBuyAmount(prev)) {
             input.value = '0';
           }
         }
@@ -293,7 +323,7 @@ if (root) {
 
   function stateFieldHtml(selected, { buyAmount = '0' } = {}) {
     const cur = stateMeta(selected || 'ordered');
-    const isBuy = normalizeState(selected) === 'buy';
+    const isBuy = keepsBuyAmount(selected);
     const amount = buyAmount === '' || buyAmount == null ? '0' : String(buyAmount);
     const buyField = `<div class="field" data-buy-amount ${isBuy ? '' : 'hidden'}>
         <label class="field__label">Amount</label>
@@ -445,7 +475,7 @@ if (root) {
         const fulfillment = normalizeState(item.fulfillment_state);
         // Already Buy → show saved user amount; otherwise Buy field starts at 0 (not invoice price)
         const buyAmount =
-          fulfillment === 'buy' &&
+          keepsBuyAmount(fulfillment) &&
           item.company_price !== null &&
           item.company_price !== undefined &&
           String(item.company_price) !== ''
@@ -529,7 +559,7 @@ if (root) {
             fulfillment_state,
             payment_status,
           };
-          if (fulfillment_state === 'buy') {
+          if (keepsBuyAmount(fulfillment_state)) {
             payload.company_price = parseBuyAmount(
               card.querySelector('[name="company_price"]')?.value
             );
@@ -545,7 +575,7 @@ if (root) {
   function buyAmountForItem(item) {
     const fulfillment = normalizeState(item.fulfillment_state || 'ordered');
     if (
-      fulfillment === 'buy' &&
+      keepsBuyAmount(fulfillment) &&
       item.company_price !== null &&
       item.company_price !== undefined &&
       String(item.company_price) !== ''
@@ -615,7 +645,7 @@ if (root) {
           notes: notes === '' ? null : notes,
           fulfillment_state,
         };
-        if (fulfillment_state === 'buy') {
+        if (keepsBuyAmount(fulfillment_state)) {
           payload.company_price = parseBuyAmount(fd.get('company_price'));
         }
         await api(`/api/invoice-items/${itemId}`, {
@@ -651,7 +681,7 @@ if (root) {
           throw new Error('validation');
         }
         const payload = { fulfillment_state };
-        if (fulfillment_state === 'buy') {
+        if (keepsBuyAmount(fulfillment_state)) {
           payload.company_price = parseBuyAmount(fd.get('company_price'));
         }
         await api(`/api/invoice-items/${item.id}`, {

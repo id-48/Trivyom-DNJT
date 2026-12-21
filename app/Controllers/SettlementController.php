@@ -56,8 +56,8 @@ final class SettlementController
                 FROM companies c
                 LEFT JOIN (
                   SELECT ii.company_id,
-                         COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' AND ii.fulfillment_state = 'buy' THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
-                         COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' AND i.status = 'paid' AND ii.fulfillment_state = 'buy' THEN ii.company_price ELSE 0 END), 0) AS pending_amount
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'paid' AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched') THEN ii.company_price ELSE 0 END), 0) AS paid_amount,
+                         COALESCE(SUM(CASE WHEN ii.payment_status = 'unpaid' AND i.status = 'paid' AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched') THEN ii.company_price ELSE 0 END), 0) AS pending_amount
                   FROM invoice_items ii
                   JOIN invoices i ON i.id = ii.invoice_id
                   GROUP BY ii.company_id
@@ -102,7 +102,7 @@ final class SettlementController
         // Buy lots only — amount is user-entered (0 until they fill Amount on invoice)
         LotState::ensureColumns(Db::pdo());
         $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\' AND i.status = \'paid\'
-                  AND ii.fulfillment_state = \'buy\'';
+                  AND ii.fulfillment_state IN (\'buy\', \'ready_for_ship\', \'dispatched\')';
         $params = [$companyId];
         if ($q !== '') {
             $where .= ' AND (

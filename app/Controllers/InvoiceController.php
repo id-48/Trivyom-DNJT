@@ -377,16 +377,18 @@ final class InvoiceController
                 : $prevFulfillment
         );
 
-        // Buy: amount field defaults to 0 — user enters the price they got (not invoice / Price Base)
-        if ($fulfillment === LotState::BUY) {
+        $keepsAmount = in_array($fulfillment, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true);
+        $prevKeepsAmount = in_array($prevFulfillment, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true);
+
+        // Buy amount stays after Ready for ship / Dispatched. Earlier states stay at 0.
+        if ($keepsAmount) {
             if ($request->has('company_price')) {
                 $rawPrice = $request->input('company_price');
                 $price = ($rawPrice === null || $rawPrice === '') ? '0' : $rawPrice;
-            } elseif ($prevFulfillment !== LotState::BUY) {
+            } elseif ($fulfillment === LotState::BUY && !$prevKeepsAmount) {
                 $price = '0';
             }
-        } elseif ($fulfillment !== LotState::BUY) {
-            // Settlement amount only applies in Buy — otherwise always 0
+        } else {
             $price = '0';
         }
 

@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Settlement company_price is Buy-only (user-entered).
- * Non-Buy lots → company_price = 0 (not invoice amount / Price Base).
+ * Company settlement amount is entered on Buy and kept through Ready for ship / Dispatched.
+ * States before Buy stay at 0.
  */
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 
@@ -20,8 +20,7 @@ $sql = "UPDATE invoice_items
             price_currency = 'INR'
         WHERE fulfillment_state IS NULL
            OR fulfillment_state = ''
-           OR fulfillment_state = 'hold'
-           OR fulfillment_state <> 'buy'";
+           OR fulfillment_state IN ('hold', 'ordered', 'sent_to_office', 'office_received')";
 
 $n = $pdo->exec($sql);
-fwrite(STDOUT, "UPDATED: company_price = 0 for {$n} non-Buy lot(s)\n");
+fwrite(STDOUT, "UPDATED: company_price = 0 for {$n} pre-Buy lot(s)\n");

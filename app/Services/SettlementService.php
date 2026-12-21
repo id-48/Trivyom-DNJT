@@ -58,7 +58,8 @@ final class SettlementService
                         'Invoice must be Paid before settling lot #' . $row['id']
                     );
                 }
-                if (LotState::normalize((string) ($row['fulfillment_state'] ?? '')) !== LotState::BUY) {
+                $state = LotState::normalize((string) ($row['fulfillment_state'] ?? ''));
+                if (!in_array($state, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true)) {
                     throw new \InvalidArgumentException(
                         'Only Buy lots can be settled (item #' . $row['id'] . ')'
                     );
