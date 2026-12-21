@@ -245,8 +245,10 @@ if (root) {
     return Number.isFinite(n) ? n : 0;
   }
 
+  /** Add amount tag stays while the lot is still Ordered, Sent to Office, or Office Received. */
   function lotNeedsAmount(item) {
-    return keepsBuyAmount(item?.fulfillment_state) && amountNumber(item) <= 0;
+    const s = normalizeState(item?.fulfillment_state);
+    return s === 'ordered' || s === 'sent_to_office' || s === 'office_received';
   }
 
   function renderLotVariant(item, invoiceId) {
