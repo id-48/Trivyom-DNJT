@@ -965,8 +965,8 @@ if (root) {
         fd.append('client_phone', previewData.client_phone || '');
         fd.append('client_address', previewData.client_address || '');
         if (pdfInput.files?.[0]) fd.append('pdf', pdfInput.files[0]);
-        await api('/api/invoices', { method: 'POST', body: fd });
-        toast('Invoice saved', 'success');
+        const saved = await api('/api/invoices', { method: 'POST', body: fd });
+        toast(saved?.data?.replaced ? 'Invoice replaced with updated data' : 'Invoice saved', 'success');
         load();
       },
     });
