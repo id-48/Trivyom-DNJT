@@ -48,6 +48,58 @@ final class GiftService
             }
         }
         $done = true;
+        self::linkMissingGiftItems($pdo);
+    }
+
+    /**
+     * Older gifts can exist without an invoice diamond row.
+     * Give those gifts an invoice item so Settlement can select and pay them.
+     */
+    public static function linkMissingGiftItems(PDO $pdo): void
+    {
+        LotState::ensureColumns($pdo);
+        $stmt = $pdo->query(
+            'SELECT g.* FROM gifts g
+             LEFT JOIN invoice_items ii ON ii.id = g.invoice_item_id
+             WHERE g.invoice_id IS NOT NULL AND (g.invoice_item_id IS NULL OR ii.id IS NULL)'
+        );
+        $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        if ($rows === []) {
+            return;
+        }
+
+        $invoiceExists = $pdo->prepare('SELECT id FROM invoices WHERE id = ?');
+        $nextLot = $pdo->prepare(
+            'SELECT COALESCE(MAX(lot_no), 900000) FROM invoice_items WHERE invoice_id = ? AND lot_no >= 900000'
+        );
+        $itemIns = $pdo->prepare(
+            'INSERT INTO invoice_items (
+                invoice_id, auction_lot_id, lot_no, qty, invoice_amount, start_bid,
+                company_id, certificate_number, company_price, price_currency,
+                payment_status, fulfillment_state, notes
+            ) VALUES (?,?,?,1,\'0.00\',NULL,?,NULL,?,\'INR\',\'unpaid\',?,?)'
+        );
+        $link = $pdo->prepare('UPDATE gifts SET invoice_item_id = ? WHERE id = ?');
+
+        foreach ($rows as $gift) {
+            $invoiceId = (int) $gift['invoice_id'];
+            $invoiceExists->execute([$invoiceId]);
+            if (!$invoiceExists->fetch()) {
+                continue;
+            }
+            $nextLot->execute([$invoiceId]);
+            $lotNo = ((int) $nextLot->fetchColumn()) + 1;
+            $notes = trim((string) ($gift['notes'] ?? ''));
+            $itemIns->execute([
+                $invoiceId,
+                $lotNo,
+                (int) $gift['company_id'],
+                Money::normalize((string) $gift['amount']),
+                LotState::BUY,
+                $notes !== '' ? 'Gift — ' . $notes : 'Gift',
+            ]);
+            $link->execute([(int) $pdo->lastInsertId(), (int) $gift['id']]);
+        }
     }
 
     /**

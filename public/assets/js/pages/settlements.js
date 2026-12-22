@@ -130,8 +130,8 @@ if (root) {
           (item) => `<label class="check-list__item">
           <input type="checkbox" value="${item.id}" ${selectedItems.has(String(item.id)) ? 'checked' : ''} />
           <span>
-            <strong>Lot ${escapeHtml(String(item.lot_no))}</strong> · ${escapeHtml(item.title || '')}<br />
-            <span class="text-sm text-muted">Auction #${escapeHtml(String(item.auction_no))} · Bidcard ${escapeHtml(item.bidcard_no || '')}</span><br />
+            <strong>${item.is_gift ? 'Gift diamond' : `Lot ${escapeHtml(String(item.lot_no))}`}</strong>${item.is_gift ? '' : ` · ${escapeHtml(item.title || '')}`}<br />
+            <span class="text-sm text-muted">Auction #${escapeHtml(String(item.auction_no))} · Bidcard ${escapeHtml(item.bidcard_no || '')}${item.client_name ? ` · ${escapeHtml(item.client_name)}` : ''}</span><br />
             <span class="money">${formatMoneyInr(item.company_price)}</span>
           </span>
         </label>`

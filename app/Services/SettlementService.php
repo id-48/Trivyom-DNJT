@@ -28,13 +28,16 @@ final class SettlementService
 
         $pdo = Db::pdo();
         self::ensureBillNoColumn($pdo);
+        LotState::ensureColumns($pdo);
+        GiftService::ensureTable($pdo);
         Db::begin();
         try {
             $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
             $params = array_merge([$companyId], $itemIds);
-            LotState::ensureColumns($pdo);
-            $sql = "SELECT ii.id, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id,
-                           ii.fulfillment_state, i.status AS invoice_status
+            $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id,
+                           ii.fulfillment_state, i.status AS invoice_status,
+                           (EXISTS (SELECT 1 FROM gifts g WHERE g.invoice_item_id = ii.id) OR ii.lot_no >= 900000) AS is_gift,
+                           (SELECT g.amount FROM gifts g WHERE g.invoice_item_id = ii.id ORDER BY g.id DESC LIMIT 1) AS gift_amount
                     FROM invoice_items ii
                     JOIN invoices i ON i.id = ii.invoice_id
                     WHERE ii.company_id = ? AND ii.id IN ({$placeholders})
@@ -53,18 +56,25 @@ final class SettlementService
                 if ($row['payment_status'] === 'paid') {
                     throw new \InvalidArgumentException('Lot already paid (item #' . $row['id'] . ')');
                 }
-                if (($row['invoice_status'] ?? '') !== 'paid') {
+                $isGift = (int) ($row['is_gift'] ?? 0) === 1;
+                if (!$isGift && ($row['invoice_status'] ?? '') !== 'paid') {
                     throw new \InvalidArgumentException(
                         'Invoice must be Paid before settling lot #' . $row['id']
                     );
                 }
                 $state = LotState::normalize((string) ($row['fulfillment_state'] ?? ''));
-                if (!in_array($state, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true)) {
+                if (!$isGift && !in_array($state, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true)) {
                     throw new \InvalidArgumentException(
                         'Only Buy lots can be settled (item #' . $row['id'] . ')'
                     );
                 }
                 $amount = Money::normalize((string) ($row['company_price'] ?? '0'));
+                if ($isGift && bccomp($amount, '0.00', 2) <= 0 && $row['gift_amount'] !== null) {
+                    $amount = Money::normalize((string) $row['gift_amount']);
+                    $row['company_price'] = $amount;
+                    $pdo->prepare('UPDATE invoice_items SET company_price = ? WHERE id = ?')
+                        ->execute([$amount, (int) $row['id']]);
+                }
                 if (bccomp($amount, '0.00', 2) <= 0) {
                     throw new \InvalidArgumentException(
                         'Enter Buy amount on the invoice lot before settling (item #' . $row['id'] . ')'
