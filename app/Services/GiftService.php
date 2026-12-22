@@ -77,7 +77,7 @@ final class GiftService
                 invoice_id, auction_lot_id, lot_no, qty, invoice_amount, start_bid,
                 company_id, certificate_number, company_price, price_currency,
                 payment_status, fulfillment_state, notes
-            ) VALUES (?,?,?,1,\'0.00\',NULL,?,NULL,?,\'INR\',\'unpaid\',?,?)'
+            ) VALUES (?,NULL,?,1,\'0.00\',NULL,?,NULL,?,\'INR\',\'unpaid\',?,?)'
         );
         $link = $pdo->prepare('UPDATE gifts SET invoice_item_id = ? WHERE id = ?');
 
