@@ -315,8 +315,20 @@
   white-space: normal;
 }
 
-.expense-balance {
+.expense-summaries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
   margin-bottom: 16px;
+}
+
+.expense-summaries:not(:has(.expense-balance:not([hidden]))) {
+  display: none;
+  margin-bottom: 0;
+}
+
+.expense-balance {
+  margin-bottom: 0;
   padding: 20px;
 }
 

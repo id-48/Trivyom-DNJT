@@ -45,5 +45,9 @@ $s = $stats ?? [];
         <p class="stat-card__label">Settlement paid</p>
         <p class="stat-card__value money text-success" data-stat-money-inr="settlement_paid"><?= e(money_format_inr($s['settlement_paid'] ?? null)) ?></p>
     </div>
+    <a class="card stat-card money-card stat-card--link" href="<?= e(url('/expenses')) ?>">
+        <p class="stat-card__label">Total expenses</p>
+        <p class="stat-card__value money" data-stat-money-inr="total_expenses"><?= e(money_format_inr($s['total_expenses'] ?? null)) ?></p>
+    </a>
 </div>
 <script type="module" src="<?= e(asset('js/pages/dashboard.js')) ?>"></script>

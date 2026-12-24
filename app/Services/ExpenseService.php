@@ -42,6 +42,21 @@ final class ExpenseService
     }
 
     /**
+     * Sum of check-entry amounts for the given filters.
+     *
+     * @return array{total:string,person_id:int,person_name:string,category_id:int,category_name:string}
+     */
+    public function amountTotal(int $personId = 0, int $categoryId = 0, ?string $from = null, ?string $to = null): array
+    {
+        $from = $this->normalizeDate($from);
+        $to = $this->normalizeDate($to);
+        if (ExpenseDb::configured()) {
+            return $this->amountTotalFromDb($personId, $categoryId, $from, $to);
+        }
+        return $this->amountTotalFromApi($personId, $categoryId, $from, $to);
+    }
+
+    /**
      * @return array{persons: list<array{id:int,name:string}>, categories: list<array{id:int,name:string}>}
      */
     public function filters(): array
@@ -198,6 +213,150 @@ final class ExpenseService
             'person_name' => (string) $person['name'],
             'available_balance' => Money::sub(Money::sub($received, $given), $entries),
         ];
+    }
+
+    /**
+     * @return array{total:string,person_id:int,person_name:string,category_id:int,category_name:string}
+     */
+    private function amountTotalFromDb(int $personId, int $categoryId, ?string $from, ?string $to): array
+    {
+        $pdo = ExpenseDb::pdo();
+        $where = [];
+        $params = [];
+        if ($personId > 0) {
+            $where[] = 'e.person_id = ?';
+            $params[] = $personId;
+        }
+        if ($categoryId > 0) {
+            $where[] = 'e.category_id = ?';
+            $params[] = $categoryId;
+        }
+        if ($from !== null) {
+            $where[] = 'DATE(e.created_at) >= ?';
+            $params[] = $from;
+        }
+        if ($to !== null) {
+            $where[] = 'DATE(e.created_at) <= ?';
+            $params[] = $to;
+        }
+        $whereSql = $where !== [] ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $sumStmt = $pdo->prepare(
+            "SELECT COALESCE(SUM(e.amount), 0)
+             FROM entries e
+             INNER JOIN persons p ON p.id = e.person_id
+             INNER JOIN categories c ON c.id = e.category_id
+             {$whereSql}"
+        );
+        $sumStmt->execute($params);
+
+        $personName = '';
+        $categoryName = '';
+        if ($personId > 0) {
+            $personStmt = $pdo->prepare('SELECT name FROM persons WHERE id = ?');
+            $personStmt->execute([$personId]);
+            $personName = (string) ($personStmt->fetchColumn() ?: '');
+        }
+        if ($categoryId > 0) {
+            $categoryStmt = $pdo->prepare('SELECT name FROM categories WHERE id = ?');
+            $categoryStmt->execute([$categoryId]);
+            $categoryName = (string) ($categoryStmt->fetchColumn() ?: '');
+        }
+
+        return [
+            'total' => Money::normalize((string) $sumStmt->fetchColumn()),
+            'person_id' => $personId,
+            'person_name' => $personName,
+            'category_id' => $categoryId,
+            'category_name' => $categoryName,
+        ];
+    }
+
+    /**
+     * @return array{total:string,person_id:int,person_name:string,category_id:int,category_name:string}
+     */
+    private function amountTotalFromApi(int $personId, int $categoryId, ?string $from, ?string $to): array
+    {
+        $query = [];
+        if ($personId > 0) {
+            $query['person_id'] = (string) $personId;
+        }
+        if ($categoryId > 0) {
+            $query['category_id'] = (string) $categoryId;
+        }
+        if ($from !== null) {
+            $query['date_from'] = $from;
+        }
+        if ($to !== null) {
+            $query['date_to'] = $to;
+        }
+
+        $total = '0.00';
+        $personName = '';
+        $categoryName = '';
+        $page = 1;
+        $guard = 0;
+        do {
+            $query['page'] = (string) $page;
+            $query['limit'] = '50';
+            $payload = $this->apiGet('/api/entries/list.php?' . http_build_query($query));
+            $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+            $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                $total = Money::add($total, Money::normalize((string) ($item['amount'] ?? '0')));
+                if ($personName === '' && isset($item['person_name'])) {
+                    $personName = (string) $item['person_name'];
+                }
+                if ($categoryName === '' && isset($item['category_name'])) {
+                    $categoryName = (string) $item['category_name'];
+                }
+            }
+            $hasMore = !empty($data['has_more']);
+            $page++;
+            $guard++;
+        } while ($hasMore && $guard < 200);
+
+        if ($personId > 0 && $personName === '') {
+            $personName = $this->namedFilterName('persons', $personId);
+        }
+        if ($categoryId > 0 && $categoryName === '') {
+            $categoryName = $this->namedFilterName('categories', $categoryId);
+        }
+
+        return [
+            'total' => Money::normalize($total),
+            'person_id' => $personId,
+            'person_name' => $personName,
+            'category_id' => $categoryId,
+            'category_name' => $categoryName,
+        ];
+    }
+
+    private function namedFilterName(string $kind, int $id): string
+    {
+        $filters = $this->filters();
+        $rows = $kind === 'categories' ? $filters['categories'] : $filters['persons'];
+        foreach ($rows as $row) {
+            if ((int) $row['id'] === $id) {
+                return (string) $row['name'];
+            }
+        }
+        return '';
+    }
+
+    private function normalizeDate(?string $date): ?string
+    {
+        if ($date === null) {
+            return null;
+        }
+        $date = trim($date);
+        if ($date === '' || preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) !== 1) {
+            return null;
+        }
+        return $date;
     }
 
     /**

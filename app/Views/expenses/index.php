@@ -18,16 +18,24 @@ declare(strict_types=1);
             <option value="">All categories</option>
         </select>
     </div>
-    <div class="card expense-balance" data-balance-card hidden>
-        <p class="stat-card__label">Available Balance</p>
-        <p class="stat-card__value money" data-balance-value>—</p>
-        <p class="page-header__meta" data-balance-name></p>
+    <div class="expense-summaries">
+        <div class="card expense-balance" data-balance-card hidden>
+            <p class="stat-card__label">Available Balance</p>
+            <p class="stat-card__value money" data-balance-value>—</p>
+            <p class="page-header__meta" data-balance-name></p>
+        </div>
+        <div class="card expense-balance" data-category-card hidden>
+            <p class="stat-card__label">Category Total</p>
+            <p class="stat-card__value money" data-category-value>—</p>
+            <p class="page-header__meta" data-category-name></p>
+        </div>
     </div>
     <div class="card card--flush">
         <div class="table-wrap">
             <table class="data-table data-table--responsive expense-table">
                 <thead>
                     <tr>
+                        <th>#</th>
                         <th>Image</th>
                         <th>Name</th>
                         <th>Category</th>
@@ -37,7 +45,7 @@ declare(strict_types=1);
                     </tr>
                 </thead>
                 <tbody data-table-body>
-                    <tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>
+                    <tr><td colspan="7"><div class="skeleton skeleton-row"></div></td></tr>
                 </tbody>
             </table>
         </div>

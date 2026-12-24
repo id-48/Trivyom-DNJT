@@ -71,6 +71,27 @@ if (root) {
     if (nameEl) nameEl.textContent = meta.person_name ? `Ledger for ${meta.person_name}` : '';
   }
 
+  function renderCategoryTotal(meta) {
+    const card = document.querySelector('[data-category-card]');
+    const valueEl = document.querySelector('[data-category-value]');
+    const nameEl = document.querySelector('[data-category-name]');
+    if (!card || !valueEl) return;
+    if (!state.category_id || meta.category_total === undefined || meta.category_total === null) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    valueEl.textContent = formatMoneyInr(meta.category_total);
+    valueEl.classList.remove('is-negative', 'is-positive');
+    if (nameEl) {
+      const category = meta.category_name || '';
+      const person = state.person_id && meta.person_name ? meta.person_name : '';
+      if (category && person) nameEl.textContent = `${category} for ${person}`;
+      else if (category) nameEl.textContent = `Total for ${category}`;
+      else nameEl.textContent = '';
+    }
+  }
+
   function imageCell(row) {
     if (row.image_url) {
       return `<a class="expense-thumb-link" href="${escapeHtml(row.image_url)}" target="_blank" rel="noopener noreferrer">
@@ -89,7 +110,7 @@ if (root) {
 
   async function load() {
     writeUrl();
-    tableBody.innerHTML = `<tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="7"><div class="skeleton skeleton-row"></div></td></tr>`;
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -104,9 +125,10 @@ if (root) {
       const countEl = document.querySelector('[data-count]');
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} entries`;
       renderBalance(meta);
+      renderCategoryTotal(meta);
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+        tableBody.innerHTML = `<tr><td colspan="7">${emptyStateHtml({
           icon: 'receipt',
           title: 'No expenses',
           text: 'Check entries from all names will appear here.',
@@ -115,6 +137,7 @@ if (root) {
         tableBody.innerHTML = rows
           .map(
             (row) => `<tr>
+              <td data-label="#">${escapeHtml(String(row.id || '—'))}</td>
               <td data-label="Image">${imageCell(row)}</td>
               <td data-label="Name"><strong>${escapeHtml(row.person_name || '—')}</strong></td>
               <td data-label="Category"><span class="chip chip--truncate">${escapeHtml(row.category_name || '—')}</span></td>
@@ -138,8 +161,9 @@ if (root) {
       });
     } catch (err) {
       renderBalance({});
+      renderCategoryTotal({});
       toast(err.message, 'error');
-      tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+      tableBody.innerHTML = `<tr><td colspan="7">${emptyStateHtml({
         icon: 'receipt',
         title: 'Could not load expenses',
         text: err.message || 'Try again in a moment.',

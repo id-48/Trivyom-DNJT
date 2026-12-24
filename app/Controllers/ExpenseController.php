@@ -29,13 +29,14 @@ final class ExpenseController
 
         try {
             $personId = $request->intQuery('person_id', 0);
+            $categoryId = $request->intQuery('category_id', 0);
             $service = new ExpenseService();
             [$rows, $meta] = $service->list([
                 'page' => $page,
                 'per_page' => $perPage,
                 'q' => trim((string) $request->query('q', '')),
                 'person_id' => $personId,
-                'category_id' => $request->intQuery('category_id', 0),
+                'category_id' => $categoryId,
             ]);
             if ($personId > 0) {
                 $balance = $service->personBalance($personId);
@@ -44,6 +45,12 @@ final class ExpenseController
                     $meta['person_name'] = $balance['person_name'];
                     $meta['available_balance'] = $balance['available_balance'];
                 }
+            }
+            if ($categoryId > 0) {
+                $categoryTotal = $service->amountTotal($personId, $categoryId);
+                $meta['category_id'] = $categoryTotal['category_id'];
+                $meta['category_name'] = $categoryTotal['category_name'];
+                $meta['category_total'] = $categoryTotal['total'];
             }
             Response::json(true, $rows, null, $meta);
         } catch (Throwable $e) {

@@ -7,8 +7,10 @@ use App\Core\Db;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\View;
+use App\Services\ExpenseService;
 use App\Services\GiftService;
 use App\Services\Money;
+use Throwable;
 use DateInterval;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -273,6 +275,13 @@ final class DashboardController
         $giftPending = $giftStmt->fetchColumn();
         $pending = Money::add(Money::normalize((string) $pending), Money::normalize((string) $giftPending));
 
+        $totalExpenses = null;
+        try {
+            $totalExpenses = (new ExpenseService())->amountTotal(0, 0, $from, $to)['total'];
+        } catch (Throwable) {
+            $totalExpenses = null;
+        }
+
         return [
             'auctions' => $auctions,
             'companies' => $companies,
@@ -281,6 +290,7 @@ final class DashboardController
             'total_surcharge' => Money::normalize((string) $surcharge),
             'pending_to_companies' => Money::normalize((string) $pending),
             'settlement_paid' => Money::normalize((string) $paid),
+            'total_expenses' => $totalExpenses,
         ];
     }
 }
