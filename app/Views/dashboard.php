@@ -29,10 +29,10 @@ $s = $stats ?? [];
 </div>
 
 <div class="money-grid">
-    <div class="card stat-card money-card">
+    <a class="card stat-card money-card stat-card--link" href="<?= e(url('/receipts')) ?>" data-receipts-link>
         <p class="stat-card__label">Total receipts</p>
         <p class="stat-card__value money" data-stat-money="total_receipts"><?= e(money_format_usd($s['total_receipts'] ?? null)) ?></p>
-    </div>
+    </a>
     <div class="card stat-card money-card">
         <p class="stat-card__label">Total surcharge</p>
         <p class="stat-card__value money" data-stat-money="total_surcharge"><?= e(money_format_usd($s['total_surcharge'] ?? null)) ?></p>

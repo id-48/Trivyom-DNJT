@@ -21,6 +21,8 @@ $router->post('/logout', [AuthController::class, 'logout']);
 
 $router->get('/', [DashboardController::class, 'index']);
 $router->get('/api/dashboard/stats', [DashboardController::class, 'stats']);
+$router->get('/receipts', [DashboardController::class, 'receipts']);
+$router->get('/api/dashboard/receipts', [DashboardController::class, 'receiptsList']);
 $router->get('/profile/password', [ProfileController::class, 'showPassword']);
 $router->post('/profile/password', [ProfileController::class, 'updatePassword']);
 

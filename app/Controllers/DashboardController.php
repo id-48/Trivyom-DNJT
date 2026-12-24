@@ -35,6 +35,91 @@ final class DashboardController
         ]);
     }
 
+    public function receipts(Request $request): void
+    {
+        Response::html(View::render('receipts/index', [
+            'pageTitle' => 'Total receipts',
+            'activeNav' => 'dashboard',
+        ]));
+    }
+
+    /** Paid invoices that make up Dashboard Total receipts. */
+    public function receiptsList(Request $request): void
+    {
+        [$from, $to] = $this->resolveRange($request);
+        $page = max(1, $request->intQuery('page', 1));
+        $perPage = $request->intQuery('per_page', 10);
+        if (!in_array($perPage, [10, 25, 50], true)) {
+            $perPage = 10;
+        }
+        $q = trim((string) $request->query('q', ''));
+
+        $pdo = Db::pdo();
+        $invDate = $this->invoiceDateSql('i');
+        $where = ["i.status = 'paid'"];
+        $params = [];
+        if ($from !== null && $to !== null) {
+            $where[] = "{$invDate} BETWEEN ? AND ?";
+            $params[] = $from;
+            $params[] = $to;
+        }
+        if ($q !== '') {
+            $where[] = '(i.client_name LIKE ? OR i.bidcard_no LIKE ? OR CAST(a.auction_no AS CHAR) LIKE ? OR COALESCE(i.hibid_invoice_no, \'\') LIKE ?)';
+            $like = '%' . $q . '%';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+        $whereSql = implode(' AND ', $where);
+
+        $countStmt = $pdo->prepare(
+            "SELECT COUNT(*), COALESCE(SUM(i.receipts_total), 0)
+             FROM invoices i
+             JOIN auctions a ON a.id = i.auction_id
+             WHERE {$whereSql}"
+        );
+        $countStmt->execute($params);
+        $countRow = $countStmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+        $total = (int) $countRow[0];
+        $receiptsTotal = Money::normalize((string) $countRow[1]);
+        $pages = max(1, (int) ceil($total / $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        $sql = "SELECT i.id, i.client_name, i.bidcard_no, i.hibid_invoice_no,
+                       i.auction_date, i.lot_total, i.buyers_premium_total, i.charges_total,
+                       i.receipts_total, i.surcharge_total, i.customer_balance, i.status,
+                       a.auction_no,
+                       {$invDate} AS invoice_date
+                FROM invoices i
+                JOIN auctions a ON a.id = i.auction_id
+                WHERE {$whereSql}
+                ORDER BY {$invDate} DESC, a.auction_no DESC, i.id DESC
+                LIMIT {$perPage} OFFSET {$offset}";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($rows as &$row) {
+            foreach (['lot_total', 'buyers_premium_total', 'charges_total', 'receipts_total', 'surcharge_total', 'customer_balance'] as $moneyKey) {
+                $row[$moneyKey] = $row[$moneyKey] === null || $row[$moneyKey] === ''
+                    ? null
+                    : Money::normalize((string) $row[$moneyKey]);
+            }
+        }
+        unset($row);
+
+        Response::json(true, $rows, null, [
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'pages' => $pages,
+            'receipts_total' => $receiptsTotal,
+            'from' => $from,
+            'to' => $to,
+            'preset' => (string) $request->query('preset', 'all'),
+        ]);
+    }
+
     /**
      * @return array{0:?string,1:?string}
      */

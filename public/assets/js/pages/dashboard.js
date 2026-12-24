@@ -7,6 +7,7 @@ const root = document.querySelector('[data-page="dashboard"]');
 if (root) {
   const filterBtn = root.querySelector('[data-dash-filter]');
   const rangeLabel = root.querySelector('[data-dash-range-label]');
+  const receiptsLink = root.ownerDocument.querySelector('[data-receipts-link]');
 
   let filter = {
     preset: new URL(window.location.href).searchParams.get('preset') || 'all',
@@ -38,6 +39,11 @@ if (root) {
     }
     window.history.replaceState({}, '', u);
     if (rangeLabel) rangeLabel.textContent = labelFor();
+    if (receiptsLink) {
+      const next = new URL(receiptsLink.href, window.location.origin);
+      next.search = u.search;
+      receiptsLink.href = `${next.pathname}${next.search}`;
+    }
   }
 
   function paint(stats) {
