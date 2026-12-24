@@ -41,7 +41,7 @@ final class AuctionController
         $total = (int) $count->fetchColumn();
         $pages = max(1, (int) ceil($total / $perPage));
         $offset = ($page - 1) * $perPage;
-        $stmt = $pdo->prepare("SELECT * FROM auctions {$where} ORDER BY created_at DESC LIMIT {$perPage} OFFSET {$offset}");
+        $stmt = $pdo->prepare("SELECT * FROM auctions {$where} ORDER BY auction_no DESC, id DESC LIMIT {$perPage} OFFSET {$offset}");
         $stmt->execute($params);
         Response::json(true, $stmt->fetchAll(PDO::FETCH_ASSOC), null, [
             'page' => $page,
