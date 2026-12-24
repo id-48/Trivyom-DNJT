@@ -25,6 +25,23 @@ final class ExpenseService
     }
 
     /**
+     * Ledger Available Balance for one person.
+     * Balance = received − given − check entries. Negative values are kept.
+     *
+     * @return array{person_id:int,person_name:string,available_balance:string}|null
+     */
+    public function personBalance(int $personId): ?array
+    {
+        if ($personId <= 0) {
+            return null;
+        }
+        if (ExpenseDb::configured()) {
+            return $this->personBalanceFromDb($personId);
+        }
+        return $this->personBalanceFromApi($personId);
+    }
+
+    /**
      * @return array{persons: list<array{id:int,name:string}>, categories: list<array{id:int,name:string}>}
      */
     public function filters(): array
@@ -149,6 +166,55 @@ final class ExpenseService
             'total' => $total,
             'pages' => $pages,
         ]];
+    }
+
+    /**
+     * @return array{person_id:int,person_name:string,available_balance:string}|null
+     */
+    private function personBalanceFromDb(int $personId): ?array
+    {
+        $pdo = ExpenseDb::pdo();
+        $personStmt = $pdo->prepare('SELECT id, name FROM persons WHERE id = ?');
+        $personStmt->execute([$personId]);
+        $person = $personStmt->fetch(PDO::FETCH_ASSOC);
+        if (!is_array($person)) {
+            return null;
+        }
+
+        $recvStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM money_transactions WHERE to_person_id = ?');
+        $recvStmt->execute([$personId]);
+        $received = Money::normalize((string) $recvStmt->fetchColumn());
+
+        $givenStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM money_transactions WHERE from_person_id = ?');
+        $givenStmt->execute([$personId]);
+        $given = Money::normalize((string) $givenStmt->fetchColumn());
+
+        $entryStmt = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM entries WHERE person_id = ?');
+        $entryStmt->execute([$personId]);
+        $entries = Money::normalize((string) $entryStmt->fetchColumn());
+
+        return [
+            'person_id' => (int) $person['id'],
+            'person_name' => (string) $person['name'],
+            'available_balance' => Money::sub(Money::sub($received, $given), $entries),
+        ];
+    }
+
+    /**
+     * @return array{person_id:int,person_name:string,available_balance:string}|null
+     */
+    private function personBalanceFromApi(int $personId): ?array
+    {
+        $payload = $this->apiGet('/api/ledger/person_summary.php?person_id=' . $personId);
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        if ($data === []) {
+            return null;
+        }
+        return [
+            'person_id' => (int) ($data['person_id'] ?? $personId),
+            'person_name' => (string) ($data['person_name'] ?? ''),
+            'available_balance' => Money::normalize((string) ($data['balance'] ?? '0')),
+        ];
     }
 
     /** @param array<string,mixed> $row */

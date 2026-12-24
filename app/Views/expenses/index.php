@@ -18,6 +18,11 @@ declare(strict_types=1);
             <option value="">All categories</option>
         </select>
     </div>
+    <div class="card expense-balance" data-balance-card hidden>
+        <p class="stat-card__label">Available Balance</p>
+        <p class="stat-card__value money" data-balance-value>—</p>
+        <p class="page-header__meta" data-balance-name></p>
+    </div>
     <div class="card card--flush">
         <div class="table-wrap">
             <table class="data-table data-table--responsive expense-table">

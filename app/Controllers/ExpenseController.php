@@ -28,13 +28,23 @@ final class ExpenseController
         }
 
         try {
-            [$rows, $meta] = (new ExpenseService())->list([
+            $personId = $request->intQuery('person_id', 0);
+            $service = new ExpenseService();
+            [$rows, $meta] = $service->list([
                 'page' => $page,
                 'per_page' => $perPage,
                 'q' => trim((string) $request->query('q', '')),
-                'person_id' => $request->intQuery('person_id', 0),
+                'person_id' => $personId,
                 'category_id' => $request->intQuery('category_id', 0),
             ]);
+            if ($personId > 0) {
+                $balance = $service->personBalance($personId);
+                if ($balance !== null) {
+                    $meta['person_id'] = $balance['person_id'];
+                    $meta['person_name'] = $balance['person_name'];
+                    $meta['available_balance'] = $balance['available_balance'];
+                }
+            }
             Response::json(true, $rows, null, $meta);
         } catch (Throwable $e) {
             Response::json(false, null, $e->getMessage() !== '' ? $e->getMessage() : 'Failed to load expenses.', null, 502);

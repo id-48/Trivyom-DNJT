@@ -44,6 +44,33 @@ if (root) {
     select.innerHTML = options.join('');
   }
 
+  function formatBalance(value) {
+    const n = Number(value);
+    if (Number.isNaN(n)) return '—';
+    const formatted = Math.abs(n).toLocaleString('en-IN', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    return `${n < 0 ? '-' : ''}₹${formatted}`;
+  }
+
+  function renderBalance(meta) {
+    const card = document.querySelector('[data-balance-card]');
+    const valueEl = document.querySelector('[data-balance-value]');
+    const nameEl = document.querySelector('[data-balance-name]');
+    if (!card || !valueEl) return;
+    if (!state.person_id || meta.available_balance === undefined || meta.available_balance === null) {
+      card.hidden = true;
+      return;
+    }
+    const amount = Number(meta.available_balance);
+    card.hidden = false;
+    valueEl.textContent = formatBalance(meta.available_balance);
+    valueEl.classList.toggle('is-negative', amount < 0);
+    valueEl.classList.toggle('is-positive', amount >= 0);
+    if (nameEl) nameEl.textContent = meta.person_name ? `Ledger for ${meta.person_name}` : '';
+  }
+
   function imageCell(row) {
     if (row.image_url) {
       return `<a class="expense-thumb-link" href="${escapeHtml(row.image_url)}" target="_blank" rel="noopener noreferrer">
@@ -76,6 +103,7 @@ if (root) {
       const meta = res.meta || {};
       const countEl = document.querySelector('[data-count]');
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} entries`;
+      renderBalance(meta);
 
       if (!rows.length) {
         tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
@@ -109,6 +137,7 @@ if (root) {
         },
       });
     } catch (err) {
+      renderBalance({});
       toast(err.message, 'error');
       tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
         icon: 'receipt',
