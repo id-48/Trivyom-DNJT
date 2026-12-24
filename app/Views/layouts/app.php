@@ -14,6 +14,7 @@ $nav = [
     ['id' => 'delivery', 'label' => 'Delivery', 'href' => url('/delivery'), 'icon' => 'truck'],
     ['id' => 'settlements', 'label' => 'Settlement', 'href' => url('/settlements'), 'icon' => 'wallet'],
     ['id' => 'gifts', 'label' => 'Gift', 'href' => url('/gifts'), 'icon' => 'gift'],
+    ['id' => 'expenses', 'label' => 'Expense', 'href' => url('/expenses'), 'icon' => 'receipt'],
 ];
 ?>
 <!DOCTYPE html>

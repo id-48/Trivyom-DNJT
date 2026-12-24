@@ -1,0 +1,265 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Env;
+use App\Core\ExpenseDb;
+use PDO;
+use RuntimeException;
+
+final class ExpenseService
+{
+    private const DEFAULT_BASE = 'https://tr.anthemknight.tech';
+
+    /**
+     * @param array{page:int,per_page:int,q:string,person_id:int,category_id:int} $filters
+     * @return array{0: list<array<string,mixed>>, 1: array{page:int,per_page:int,total:int,pages:int}}
+     */
+    public function list(array $filters): array
+    {
+        if (ExpenseDb::configured()) {
+            return $this->listFromDb($filters);
+        }
+        return $this->listFromApi($filters);
+    }
+
+    /**
+     * @return array{persons: list<array{id:int,name:string}>, categories: list<array{id:int,name:string}>}
+     */
+    public function filters(): array
+    {
+        if (ExpenseDb::configured()) {
+            $pdo = ExpenseDb::pdo();
+            $persons = $pdo->query('SELECT id, name FROM persons ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
+            $categories = $pdo->query('SELECT id, name FROM categories ORDER BY name ASC')->fetchAll(PDO::FETCH_ASSOC);
+            return [
+                'persons' => $this->mapNamedRows($persons),
+                'categories' => $this->mapNamedRows($categories),
+            ];
+        }
+
+        $persons = $this->apiGet('/api/persons/list.php');
+        $categories = $this->apiGet('/api/categories/list.php');
+        return [
+            'persons' => $this->mapNamedRows(is_array($persons['data'] ?? null) ? $persons['data'] : []),
+            'categories' => $this->mapNamedRows(is_array($categories['data'] ?? null) ? $categories['data'] : []),
+        ];
+    }
+
+    /**
+     * @param array{page:int,per_page:int,q:string,person_id:int,category_id:int} $filters
+     * @return array{0: list<array<string,mixed>>, 1: array{page:int,per_page:int,total:int,pages:int}}
+     */
+    private function listFromDb(array $filters): array
+    {
+        $pdo = ExpenseDb::pdo();
+        $page = $filters['page'];
+        $perPage = $filters['per_page'];
+        $where = [];
+        $params = [];
+
+        if ($filters['q'] !== '') {
+            $where[] = '(e.notes LIKE ? OR p.name LIKE ? OR c.name LIKE ? OR CAST(e.amount AS CHAR) LIKE ?)';
+            $like = '%' . $filters['q'] . '%';
+            array_push($params, $like, $like, $like, $like);
+        }
+        if ($filters['person_id'] > 0) {
+            $where[] = 'e.person_id = ?';
+            $params[] = $filters['person_id'];
+        }
+        if ($filters['category_id'] > 0) {
+            $where[] = 'e.category_id = ?';
+            $params[] = $filters['category_id'];
+        }
+
+        $whereSql = $where !== [] ? ('WHERE ' . implode(' AND ', $where)) : '';
+
+        $count = $pdo->prepare(
+            "SELECT COUNT(*) FROM entries e
+             INNER JOIN persons p ON p.id = e.person_id
+             INNER JOIN categories c ON c.id = e.category_id
+             {$whereSql}"
+        );
+        $count->execute($params);
+        $total = (int) $count->fetchColumn();
+        $pages = max(1, (int) ceil($total / $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        $sql = "SELECT e.id, e.amount, e.notes, e.person_id, e.category_id, e.image, e.created_at,
+                       p.name AS person_name, c.name AS category_name
+                FROM entries e
+                INNER JOIN persons p ON p.id = e.person_id
+                INNER JOIN categories c ON c.id = e.category_id
+                {$whereSql}
+                ORDER BY e.created_at DESC, e.id DESC
+                LIMIT {$perPage} OFFSET {$offset}";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        $rows = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $rows[] = $this->shapeEntry($row);
+        }
+
+        return [$rows, [
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'pages' => $pages,
+        ]];
+    }
+
+    /**
+     * @param array{page:int,per_page:int,q:string,person_id:int,category_id:int} $filters
+     * @return array{0: list<array<string,mixed>>, 1: array{page:int,per_page:int,total:int,pages:int}}
+     */
+    private function listFromApi(array $filters): array
+    {
+        $query = [
+            'page' => (string) $filters['page'],
+            'limit' => (string) $filters['per_page'],
+        ];
+        if ($filters['q'] !== '') {
+            $query['q'] = $filters['q'];
+        }
+        if ($filters['person_id'] > 0) {
+            $query['person_id'] = (string) $filters['person_id'];
+        }
+        if ($filters['category_id'] > 0) {
+            $query['category_id'] = (string) $filters['category_id'];
+        }
+
+        $payload = $this->apiGet('/api/entries/list.php?' . http_build_query($query));
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+        $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+        $total = (int) ($data['total'] ?? 0);
+        $perPage = $filters['per_page'];
+        $pages = max(1, (int) ceil($total / max(1, $perPage)));
+
+        $rows = [];
+        foreach ($items as $item) {
+            if (is_array($item)) {
+                $rows[] = $this->shapeEntry($item);
+            }
+        }
+
+        return [$rows, [
+            'page' => $filters['page'],
+            'per_page' => $perPage,
+            'total' => $total,
+            'pages' => $pages,
+        ]];
+    }
+
+    /** @param array<string,mixed> $row */
+    private function shapeEntry(array $row): array
+    {
+        $image = isset($row['image']) ? (string) $row['image'] : '';
+        $imageUrl = isset($row['image_url']) ? (string) $row['image_url'] : '';
+
+        return [
+            'id' => (int) ($row['id'] ?? 0),
+            'person_id' => (int) ($row['person_id'] ?? 0),
+            'person_name' => (string) ($row['person_name'] ?? ''),
+            'category_id' => (int) ($row['category_id'] ?? 0),
+            'category_name' => (string) ($row['category_name'] ?? ''),
+            'notes' => isset($row['notes']) && $row['notes'] !== null ? (string) $row['notes'] : '',
+            'amount' => Money::normalize((string) ($row['amount'] ?? '0')),
+            'created_at' => (string) ($row['created_at'] ?? ''),
+            'image_url' => $this->publicImageUrl($image, $imageUrl),
+        ];
+    }
+
+    private function publicImageUrl(string $image, string $imageUrl): ?string
+    {
+        $file = $image !== '' ? $image : $imageUrl;
+        if ($file === '') {
+            return null;
+        }
+        $path = parse_url($file, PHP_URL_PATH);
+        $baseName = basename(is_string($path) && $path !== '' ? $path : $file);
+        if ($baseName === '' || $baseName === '.' || $baseName === '..') {
+            return null;
+        }
+        if (!preg_match('/^[A-Za-z0-9._-]+$/', $baseName)) {
+            return null;
+        }
+        return $this->publicBase() . '/uploads/' . rawurlencode($baseName);
+    }
+
+    /** @param list<array<string,mixed>> $rows
+     *  @return list<array{id:int,name:string}>
+     */
+    private function mapNamedRows(array $rows): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $out[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'name' => (string) ($row['name'] ?? ''),
+            ];
+        }
+        return $out;
+    }
+
+    /** @return array<string,mixed> */
+    private function apiGet(string $path): array
+    {
+        $url = $this->apiBase() . $path;
+        $raw = $this->httpGet($url);
+        $json = json_decode($raw, true);
+        if (!is_array($json) || empty($json['success'])) {
+            $message = is_array($json) ? (string) ($json['message'] ?? 'Expense API request failed.') : 'Expense API request failed.';
+            throw new RuntimeException($message);
+        }
+        return $json;
+    }
+
+    private function httpGet(string $url): string
+    {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('Expense data could not be loaded.');
+        }
+
+        $ch = curl_init($url);
+        if ($ch === false) {
+            throw new RuntimeException('Expense data could not be loaded.');
+        }
+
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_USERAGENT => 'Trivyom-DNJT-Expense/1.0',
+        ]);
+        $body = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+
+        if (!is_string($body) || $body === '' || $status < 200 || $status >= 300) {
+            throw new RuntimeException($err !== '' ? 'Expense site is unreachable.' : 'Expense data could not be loaded.');
+        }
+
+        return $body;
+    }
+
+    private function apiBase(): string
+    {
+        $base = trim((string) (Env::get('EXPENSE_API_BASE', self::DEFAULT_BASE) ?: self::DEFAULT_BASE));
+        return rtrim($base, '/');
+    }
+
+    private function publicBase(): string
+    {
+        $base = trim((string) (Env::get('EXPENSE_PUBLIC_URL', '') ?: ''));
+        if ($base === '') {
+            $base = $this->apiBase();
+        }
+        return rtrim($base, '/');
+    }
+}

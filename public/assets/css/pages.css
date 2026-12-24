@@ -275,6 +275,46 @@
   display: none !important;
 }
 
+.filter-bar .select {
+  min-width: 160px;
+  max-width: 220px;
+  width: auto;
+  flex: 0 1 200px;
+}
+
+.expense-thumb,
+.expense-thumb-link {
+  display: block;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+}
+
+.expense-thumb {
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--card-line);
+  background: var(--bg);
+}
+
+.expense-thumb--empty {
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  text-align: center;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--bg-2);
+}
+
+.expense-table td[data-label='Description'] {
+  max-width: 280px;
+  white-space: normal;
+}
+
 .kit-section {
   margin-bottom: 32px;
 }
@@ -325,6 +365,16 @@
 }
 
 @media (max-width: 767px) {
+  .filter-bar .select {
+    max-width: 100%;
+    width: 100%;
+    flex: 1 1 auto;
+  }
+
+  .expense-table td[data-label='Description'] {
+    max-width: none;
+  }
+
   .lot-row-card {
     border: 1px solid var(--card-line);
     border-radius: var(--radius-input);

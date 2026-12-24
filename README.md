@@ -47,6 +47,7 @@ PHP + MySQL admin panel for HiBid auction lots, invoices, and company settlement
 - **Company** — suppliers from the sheet / manual CRUD
 - **Invoice** — HiBid settlement PDF parse + expandable lot cards
 - **Settlement** — pay companies (Total / Paid / Pending), multi-select lots
+- **Expense** — read-only Check entries from the expense MySQL database (all names)
 
 ## Default admin (local `.env.example`)
 

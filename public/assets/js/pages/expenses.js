@@ -1,0 +1,146 @@
+import { api, escapeHtml, formatMoneyInr } from '../core.js';
+import { toast } from '../ui/toast.js';
+import { renderPagination, readPaginationFromUrl } from '../ui/pager.js';
+import { emptyStateHtml } from '../ui/emptyState.js';
+import { formatIst } from '../lotState.js';
+
+const root = document.querySelector('[data-page="expenses"]');
+if (root) {
+  const tableBody = root.querySelector('[data-table-body]');
+  const paginationEl = root.querySelector('[data-pagination]');
+  const searchInput = root.querySelector('[data-search]');
+  const personSelect = root.querySelector('[data-person-filter]');
+  const categorySelect = root.querySelector('[data-category-filter]');
+
+  const url = new URL(window.location.href);
+  let state = {
+    ...readPaginationFromUrl(),
+    person_id: url.searchParams.get('person_id') || '',
+    category_id: url.searchParams.get('category_id') || '',
+  };
+
+  function writeUrl() {
+    const u = new URL(window.location.href);
+    u.searchParams.set('page', String(state.page));
+    u.searchParams.set('per_page', String(state.per_page));
+    if (state.q) u.searchParams.set('q', state.q);
+    else u.searchParams.delete('q');
+    if (state.person_id) u.searchParams.set('person_id', state.person_id);
+    else u.searchParams.delete('person_id');
+    if (state.category_id) u.searchParams.set('category_id', state.category_id);
+    else u.searchParams.delete('category_id');
+    window.history.replaceState({}, '', u);
+  }
+
+  function fillSelect(select, items, placeholder, selected) {
+    if (!select) return;
+    const current = String(selected || '');
+    const options = [`<option value="">${escapeHtml(placeholder)}</option>`];
+    (items || []).forEach((item) => {
+      const id = String(item.id ?? '');
+      const sel = id === current ? ' selected' : '';
+      options.push(`<option value="${escapeHtml(id)}"${sel}>${escapeHtml(item.name || '')}</option>`);
+    });
+    select.innerHTML = options.join('');
+  }
+
+  function imageCell(row) {
+    if (row.image_url) {
+      return `<a class="expense-thumb-link" href="${escapeHtml(row.image_url)}" target="_blank" rel="noopener noreferrer">
+        <img class="expense-thumb" src="${escapeHtml(row.image_url)}" alt="" loading="lazy">
+      </a>`;
+    }
+    return `<div class="expense-thumb expense-thumb--empty" aria-label="No Image">No Image</div>`;
+  }
+
+  async function loadFilters() {
+    const res = await api('/api/expenses/filters');
+    const data = res.data || {};
+    fillSelect(personSelect, data.persons || [], 'All names', state.person_id);
+    fillSelect(categorySelect, data.categories || [], 'All categories', state.category_id);
+  }
+
+  async function load() {
+    writeUrl();
+    tableBody.innerHTML = `<tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>`;
+    try {
+      const qs = new URLSearchParams({
+        page: String(state.page),
+        per_page: String(state.per_page),
+        q: state.q || '',
+      });
+      if (state.person_id) qs.set('person_id', state.person_id);
+      if (state.category_id) qs.set('category_id', state.category_id);
+      const res = await api(`/api/expenses?${qs}`);
+      const rows = res.data || [];
+      const meta = res.meta || {};
+      const countEl = document.querySelector('[data-count]');
+      if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} entries`;
+
+      if (!rows.length) {
+        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+          icon: 'receipt',
+          title: 'No expenses',
+          text: 'Check entries from all names will appear here.',
+        })}</td></tr>`;
+      } else {
+        tableBody.innerHTML = rows
+          .map(
+            (row) => `<tr>
+              <td data-label="Image">${imageCell(row)}</td>
+              <td data-label="Name"><strong>${escapeHtml(row.person_name || '—')}</strong></td>
+              <td data-label="Category"><span class="chip chip--truncate">${escapeHtml(row.category_name || '—')}</span></td>
+              <td data-label="Description">${escapeHtml(row.notes || '—')}</td>
+              <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
+              <td data-label="Time">${escapeHtml(formatIst(row.created_at))}</td>
+            </tr>`
+          )
+          .join('');
+      }
+
+      renderPagination(paginationEl, {
+        page: meta.page || state.page,
+        perPage: meta.per_page || state.per_page,
+        total: meta.total || 0,
+        pages: meta.pages || 1,
+        onChange: (next) => {
+          state = { ...state, ...next };
+          load();
+        },
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+      tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+        icon: 'receipt',
+        title: 'Could not load expenses',
+        text: err.message || 'Try again in a moment.',
+      })}</td></tr>`;
+    }
+  }
+
+  personSelect?.addEventListener('change', () => {
+    state.person_id = personSelect.value;
+    state.page = 1;
+    load();
+  });
+  categorySelect?.addEventListener('change', () => {
+    state.category_id = categorySelect.value;
+    state.page = 1;
+    load();
+  });
+
+  let searchDebounce;
+  searchInput?.addEventListener('input', () => {
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(() => {
+      state.q = searchInput.value.trim();
+      state.page = 1;
+      load();
+    }, 300);
+  });
+  if (state.q && searchInput) searchInput.value = state.q;
+
+  loadFilters()
+    .catch((err) => toast(err.message, 'error'))
+    .finally(() => load());
+}
