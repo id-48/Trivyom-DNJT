@@ -23,24 +23,21 @@ declare(strict_types=1);
     </div>
     <div class="card card--flush">
         <div class="table-wrap">
-            <table class="data-table data-table--responsive">
+            <table class="data-table data-table--responsive receipts-table">
                 <thead>
                     <tr>
                         <th>No</th>
                         <th>Auction no</th>
                         <th>Client name</th>
                         <th>Invoice date</th>
-                        <th>Invoice no</th>
-                        <th>Lot total</th>
                         <th>Buyers premium</th>
                         <th>Charges</th>
                         <th>Surcharge</th>
-                        <th>Customer balance</th>
                         <th>Receipts</th>
                     </tr>
                 </thead>
                 <tbody data-table-body>
-                    <tr><td colspan="11"><div class="skeleton skeleton-row"></div></td></tr>
+                    <tr><td colspan="8"><div class="skeleton skeleton-row"></div></td></tr>
                 </tbody>
             </table>
         </div>

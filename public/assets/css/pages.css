@@ -39,6 +39,11 @@
   padding: 20px;
 }
 
+.receipts-table th,
+.receipts-table td {
+  white-space: nowrap;
+}
+
 .money-card--pending .stat-card__value {
   color: var(--warn);
 }

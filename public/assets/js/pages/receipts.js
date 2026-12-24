@@ -69,7 +69,7 @@ if (root) {
 
   async function load() {
     syncUrl();
-    tableBody.innerHTML = `<tr><td colspan="11"><div class="skeleton skeleton-row"></div></td></tr>`;
+    tableBody.innerHTML = `<tr><td colspan="8"><div class="skeleton skeleton-row"></div></td></tr>`;
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -90,7 +90,7 @@ if (root) {
       if (totalEl) totalEl.textContent = formatMoney(meta.receipts_total);
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="11">${emptyStateHtml({
+        tableBody.innerHTML = `<tr><td colspan="8">${emptyStateHtml({
           icon: 'file-text',
           title: 'No receipts',
           text: 'Paid invoices will show here with auction, client, and receipt amounts.',
@@ -100,17 +100,11 @@ if (root) {
           .map((row, index) => `<tr>
               <td data-label="No">${start + index + 1}</td>
               <td data-label="Auction no">#${escapeHtml(String(row.auction_no || '—'))}</td>
-              <td data-label="Client name">
-                <strong>${escapeHtml(row.client_name || '—')}</strong>
-                ${row.bidcard_no ? `<div class="text-sm text-muted">Bidcard ${escapeHtml(row.bidcard_no)}</div>` : ''}
-              </td>
+              <td data-label="Client name">${escapeHtml(row.client_name || '—')}</td>
               <td data-label="Invoice date">${escapeHtml(invoiceDate(row.invoice_date || row.auction_date))}</td>
-              <td data-label="Invoice no">${escapeHtml(row.hibid_invoice_no || '—')}</td>
-              <td data-label="Lot total" class="money">${formatMoney(row.lot_total)}</td>
               <td data-label="Buyers premium" class="money">${formatMoney(row.buyers_premium_total)}</td>
               <td data-label="Charges" class="money">${formatMoney(row.charges_total)}</td>
               <td data-label="Surcharge" class="money">${formatMoney(row.surcharge_total)}</td>
-              <td data-label="Customer balance" class="money">${formatMoney(row.customer_balance)}</td>
               <td data-label="Receipts" class="money">${formatMoney(row.receipts_total)}</td>
             </tr>`)
           .join('');
@@ -128,7 +122,7 @@ if (root) {
       });
     } catch (err) {
       toast(err.message, 'error');
-      tableBody.innerHTML = `<tr><td colspan="11"><p class="text-danger">${escapeHtml(err.message)}</p></td></tr>`;
+      tableBody.innerHTML = `<tr><td colspan="8"><p class="text-danger">${escapeHtml(err.message)}</p></td></tr>`;
     }
   }
 
