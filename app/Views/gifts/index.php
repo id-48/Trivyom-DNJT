@@ -15,12 +15,14 @@ declare(strict_types=1);
 </header>
 
 <section data-page="gifts">
-    <div class="tab-bar" role="tablist" aria-label="Gift or Stock">
-        <button type="button" class="tab-bar__btn is-active" role="tab" aria-selected="true" data-tab="gift">Gift</button>
-        <button type="button" class="tab-bar__btn" role="tab" aria-selected="false" data-tab="stock">Stock</button>
-    </div>
     <div class="filter-bar">
         <input class="input" type="search" data-search placeholder="Search client, company, auction…" autocomplete="off">
+    </div>
+    <div class="filter-bar filter-bar--chips">
+        <div class="chip-filter" role="tablist" aria-label="Gift or Stock">
+            <button type="button" class="chip-filter__btn is-active" role="tab" aria-selected="true" data-tab="gift">Gift</button>
+            <button type="button" class="chip-filter__btn" role="tab" aria-selected="false" data-tab="stock">Stock</button>
+        </div>
     </div>
     <div class="card card--flush">
         <div class="table-wrap">
