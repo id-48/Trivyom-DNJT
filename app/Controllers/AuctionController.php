@@ -28,10 +28,10 @@ final class AuctionController
             $perPage = 10;
         }
         $q = trim((string) $request->query('q', ''));
-        $where = '';
+        $where = 'WHERE auction_no <> 0';
         $params = [];
         if ($q !== '') {
-            $where = 'WHERE CAST(auction_no AS CHAR) LIKE ? OR file_name LIKE ?';
+            $where .= ' AND (CAST(auction_no AS CHAR) LIKE ? OR file_name LIKE ?)';
             $like = '%' . $q . '%';
             $params = [$like, $like];
         }
@@ -55,9 +55,9 @@ final class AuctionController
     {
         $q = trim((string) $request->query('q', ''));
         $params = [];
-        $where = '';
+        $where = 'WHERE auction_no <> 0';
         if ($q !== '') {
-            $where = 'WHERE CAST(auction_no AS CHAR) LIKE ?';
+            $where .= ' AND CAST(auction_no AS CHAR) LIKE ?';
             $params[] = '%' . $q . '%';
         }
         $stmt = Db::pdo()->prepare(
@@ -72,6 +72,10 @@ final class AuctionController
         $auctionNoRaw = preg_replace('/\D+/', '', (string) $request->input('auction_no', '')) ?? '';
         if ($auctionNoRaw === '') {
             Response::json(false, null, 'Auction No is required (digits only)', null, 422);
+            return;
+        }
+        if ((int) $auctionNoRaw === 0) {
+            Response::json(false, null, 'Auction No is reserved', null, 422);
             return;
         }
         $file = $request->file('file');
@@ -109,6 +113,10 @@ final class AuctionController
         $c = $pdo->prepare('SELECT COUNT(*) FROM invoices WHERE auction_id = ?');
         $c->execute([$id]);
         $invCount = (int) $c->fetchColumn();
+        if ((int) ($auction['auction_no'] ?? -1) === 0) {
+            Response::json(false, null, 'This auction cannot be deleted', null, 422);
+            return;
+        }
         if ($invCount > 0) {
             Response::json(false, null, $invCount . ' invoices are linked to this auction', null, 422);
             return;

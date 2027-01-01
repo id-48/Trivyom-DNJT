@@ -34,7 +34,7 @@ final class InvoiceController
         $q = trim((string) $request->query('q', ''));
         $status = trim((string) $request->query('status', ''));
 
-        $where = ['1=1'];
+        $where = ['a.auction_no <> 0'];
         $params = [];
         if ($q !== '') {
             $where[] = '(i.client_name LIKE ? OR i.bidcard_no LIKE ? OR CAST(a.auction_no AS CHAR) LIKE ?)';
@@ -287,6 +287,10 @@ final class InvoiceController
         $inv = $stmt->fetch(PDO::FETCH_ASSOC);
         if (!$inv) {
             Response::json(false, null, 'Not found', null, 404);
+            return;
+        }
+        if ((string) ($inv['bidcard_no'] ?? '') === 'STOCK') {
+            Response::json(false, null, 'This invoice cannot be deleted', null, 422);
             return;
         }
         $pdo->prepare('DELETE FROM invoices WHERE id = ?')->execute([$id]);

@@ -2,37 +2,105 @@ import { api, escapeHtml, formatDate, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
 import { openDialog } from '../ui/dialog.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
-import { renderPagination, readPaginationFromUrl, writePaginationToUrl } from '../ui/pager.js';
+import { renderPagination, readPaginationFromUrl } from '../ui/pager.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
 
 const root = document.querySelector('[data-page="gifts"]');
 if (root) {
   const tableBody = root.querySelector('[data-table-body]');
+  const tableHead = root.querySelector('[data-table-head]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
-  let state = readPaginationFromUrl();
+  const addLabel = document.querySelector('[data-add-label]');
+  const url = new URL(window.location.href);
+  let state = {
+    ...readPaginationFromUrl(),
+    tab: url.searchParams.get('tab') === 'stock' ? 'stock' : 'gift',
+  };
+
+  function colspan() {
+    return state.tab === 'stock' ? 4 : 6;
+  }
+
+  function writeUrl() {
+    const u = new URL(window.location.href);
+    u.searchParams.set('page', String(state.page));
+    u.searchParams.set('per_page', String(state.per_page));
+    if (state.q) u.searchParams.set('q', state.q);
+    else u.searchParams.delete('q');
+    if (state.tab === 'stock') u.searchParams.set('tab', 'stock');
+    else u.searchParams.delete('tab');
+    window.history.replaceState({}, '', u);
+  }
+
+  function paintChrome() {
+    root.querySelectorAll('[data-tab]').forEach((btn) => {
+      const active = btn.getAttribute('data-tab') === state.tab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if (addLabel) addLabel.textContent = state.tab === 'stock' ? 'Add Stock' : 'Add Gift';
+    if (searchInput) {
+      searchInput.placeholder = state.tab === 'stock'
+        ? 'Search company, notes, amount…'
+        : 'Search client, company, auction…';
+    }
+    if (tableHead) {
+      tableHead.innerHTML = state.tab === 'stock'
+        ? `<tr>
+            <th>Company</th>
+            <th>Amount</th>
+            <th>Notes</th>
+            <th>Date</th>
+          </tr>`
+        : `<tr>
+            <th>Auction</th>
+            <th>Client</th>
+            <th>Company</th>
+            <th>Amount</th>
+            <th>Notes</th>
+            <th>Date</th>
+          </tr>`;
+    }
+  }
 
   async function load() {
-    writePaginationToUrl(state);
-    tableBody.innerHTML = `<tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>`;
+    writeUrl();
+    paintChrome();
+    tableBody.innerHTML = `<tr><td colspan="${colspan()}"><div class="skeleton skeleton-row"></div></td></tr>`;
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
         per_page: String(state.per_page),
         q: state.q || '',
       });
-      const res = await api(`/api/gifts?${qs}`);
+      const path = state.tab === 'stock' ? '/api/stocks' : '/api/gifts';
+      const res = await api(`${path}?${qs}`);
       const rows = res.data || [];
       const meta = res.meta || {};
       const countEl = document.querySelector('[data-count]');
-      if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} gifts`;
+      const noun = state.tab === 'stock' ? 'stock entries' : 'gifts';
+      if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} ${noun}`;
 
       if (!rows.length) {
-        tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml({
+        tableBody.innerHTML = `<tr><td colspan="${colspan()}">${emptyStateHtml({
           icon: 'gift',
-          title: 'No gifts',
-          text: 'Add a gift linked to an auction client and company.',
+          title: state.tab === 'stock' ? 'No stock' : 'No gifts',
+          text: state.tab === 'stock'
+            ? 'Add stock for a company with amount and notes.'
+            : 'Add a gift linked to an auction client and company.',
         })}</td></tr>`;
+      } else if (state.tab === 'stock') {
+        tableBody.innerHTML = rows
+          .map(
+            (row) => `<tr>
+              <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(row.company_name || '—')}</span></td>
+              <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
+              <td data-label="Notes">${escapeHtml(row.notes || '—')}</td>
+              <td data-label="Date">${escapeHtml(formatDate(row.created_at))}</td>
+            </tr>`
+          )
+          .join('');
       } else {
         tableBody.innerHTML = rows
           .map(
@@ -186,11 +254,88 @@ if (root) {
     });
   }
 
+  async function openAddStock() {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <form data-stock-form>
+        <div class="field">
+          <label class="field__label">Company *</label>
+          <div data-company-select></div>
+        </div>
+        <div class="field">
+          <label class="field__label">Amount *</label>
+          <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label class="field__label">Notes</label>
+          <textarea class="textarea" name="notes" placeholder="Optional notes"></textarea>
+        </div>
+      </form>
+    `;
+    const form = wrap.querySelector('form');
+    const amountInput = form.querySelector('[name="amount"]');
+    amountInput.addEventListener('input', () => {
+      amountInput.value = String(amountInput.value || '').replace(/[^0-9.]/g, '');
+    });
+
+    const companySelect = createSearchSelect(wrap.querySelector('[data-company-select]'), {
+      placeholder: 'Select company…',
+      fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
+      mapRow: (row) => ({ id: row.id, label: row.name }),
+    });
+    companySelect.load('').catch(() => {});
+
+    await openDialog({
+      title: 'Add Stock',
+      body: wrap,
+      confirmLabel: 'Save',
+      loadingLabel: 'Saving…',
+      onConfirm: async () => {
+        const companyId = companySelect.getValue();
+        const amount = String(form.amount.value || '').trim().replace(/[^0-9.]/g, '');
+        const notes = String(form.notes.value || '').trim();
+
+        if (!companyId) {
+          toast('Select a company', 'error');
+          throw new Error('validation');
+        }
+        if (!amount || Number(amount) <= 0) {
+          toast('Enter a valid amount', 'error');
+          throw new Error('validation');
+        }
+
+        await api('/api/stocks', {
+          method: 'POST',
+          json: {
+            company_id: Number(companyId),
+            amount,
+            notes: notes || null,
+          },
+        });
+        toast('Stock saved — company settlement me diamond entry add ho gayi', 'success');
+        load();
+      },
+    });
+  }
+
   document.addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-tab]');
+    if (tabBtn && root.contains(tabBtn)) {
+      const next = tabBtn.getAttribute('data-tab') === 'stock' ? 'stock' : 'gift';
+      if (next !== state.tab) {
+        state.tab = next;
+        state.page = 1;
+        state.q = '';
+        if (searchInput) searchInput.value = '';
+        load();
+      }
+      return;
+    }
     const btn = e.target.closest('[data-add]');
     if (!btn) return;
     e.preventDefault();
-    openAddGift().catch((err) => {
+    const open = state.tab === 'stock' ? openAddStock : openAddGift;
+    open().catch((err) => {
       if (err?.message && err.message !== 'validation') toast(err.message, 'error');
     });
   });
@@ -204,7 +349,8 @@ if (root) {
       load();
     }, 300);
   });
-  if (state.q) searchInput.value = state.q;
+  if (state.q && searchInput) searchInput.value = state.q;
 
+  paintChrome();
   load();
 }

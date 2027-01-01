@@ -16,6 +16,9 @@ final class AuctionImportService
      */
     public function import(int $auctionNo, array $file): array
     {
+        if ($auctionNo <= 0) {
+            throw new \InvalidArgumentException('Auction No is reserved');
+        }
         $format = UploadGuard::assertAuctionFile($file);
         set_time_limit(300);
 

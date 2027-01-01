@@ -1,0 +1,209 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Core\Db;
+use PDO;
+
+final class StockService
+{
+    public const INTERNAL_AUCTION_NO = 0;
+    public const INTERNAL_BIDCARD = 'STOCK';
+    public const LOT_BASE = 800000;
+
+    public static function ensureTable(PDO $pdo): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS stocks (
+              id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+              company_id INT UNSIGNED NOT NULL,
+              amount DECIMAL(12,2) NOT NULL,
+              notes TEXT NULL,
+              invoice_id INT UNSIGNED NULL,
+              invoice_item_id INT UNSIGNED NULL,
+              created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              KEY idx_stock_company (company_id),
+              KEY idx_stock_item (invoice_item_id),
+              CONSTRAINT fk_stock_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT,
+              CONSTRAINT fk_stock_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+        $done = true;
+        self::ensureInternalInvoice($pdo);
+        self::linkMissingStockItems($pdo);
+    }
+
+    public static function isInternalAuctionNo(int $auctionNo): bool
+    {
+        return $auctionNo === self::INTERNAL_AUCTION_NO;
+    }
+
+    /** @return array{auction_id:int,invoice_id:int} */
+    public static function ensureInternalInvoice(PDO $pdo): array
+    {
+        LotState::ensureColumns($pdo);
+
+        $auction = $pdo->prepare('SELECT id FROM auctions WHERE auction_no = ?');
+        $auction->execute([self::INTERNAL_AUCTION_NO]);
+        $auctionId = (int) ($auction->fetchColumn() ?: 0);
+        if ($auctionId <= 0) {
+            $pdo->prepare(
+                'INSERT INTO auctions (auction_no, file_name, file_path, total_lots) VALUES (?,?,?,0)'
+            )->execute([self::INTERNAL_AUCTION_NO, 'stock', 'stock']);
+            $auctionId = (int) $pdo->lastInsertId();
+        }
+
+        $invoice = $pdo->prepare('SELECT id FROM invoices WHERE auction_id = ? AND bidcard_no = ?');
+        $invoice->execute([$auctionId, self::INTERNAL_BIDCARD]);
+        $invoiceId = (int) ($invoice->fetchColumn() ?: 0);
+        if ($invoiceId <= 0) {
+            $pdo->prepare(
+                "INSERT INTO invoices (
+                    auction_id, bidcard_no, client_name, status, pdf_name, pdf_path
+                 ) VALUES (?,?,?,'paid',?,?)"
+            )->execute([$auctionId, self::INTERNAL_BIDCARD, 'Stock', 'stock', 'stock']);
+            $invoiceId = (int) $pdo->lastInsertId();
+        } else {
+            $pdo->prepare("UPDATE invoices SET status = 'paid' WHERE id = ? AND status <> 'paid'")
+                ->execute([$invoiceId]);
+        }
+
+        return ['auction_id' => $auctionId, 'invoice_id' => $invoiceId];
+    }
+
+    public static function linkMissingStockItems(PDO $pdo): void
+    {
+        $stmt = $pdo->query(
+            'SELECT s.* FROM stocks s
+             LEFT JOIN invoice_items ii ON ii.id = s.invoice_item_id
+             WHERE s.invoice_item_id IS NULL OR ii.id IS NULL'
+        );
+        $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        if ($rows === []) {
+            return;
+        }
+
+        $internal = self::ensureInternalInvoice($pdo);
+        $itemIns = $pdo->prepare(
+            'INSERT INTO invoice_items (
+                invoice_id, auction_lot_id, lot_no, qty, invoice_amount, start_bid,
+                company_id, certificate_number, company_price, price_currency,
+                payment_status, fulfillment_state, notes
+            ) VALUES (?,NULL,?,1,\'0.00\',NULL,?,NULL,?,\'INR\',\'unpaid\',?,?)'
+        );
+        $link = $pdo->prepare('UPDATE stocks SET invoice_id = ?, invoice_item_id = ? WHERE id = ?');
+
+        foreach ($rows as $stock) {
+            $lotNo = self::nextStockLotNo($pdo, $internal['invoice_id']);
+            $notes = trim((string) ($stock['notes'] ?? ''));
+            $itemIns->execute([
+                $internal['invoice_id'],
+                $lotNo,
+                (int) $stock['company_id'],
+                Money::normalize((string) $stock['amount']),
+                LotState::BUY,
+                $notes !== '' ? 'Stock — ' . $notes : 'Stock',
+            ]);
+            $link->execute([$internal['invoice_id'], (int) $pdo->lastInsertId(), (int) $stock['id']]);
+        }
+    }
+
+    private static function nextStockLotNo(PDO $pdo, int $invoiceId): int
+    {
+        $stmt = $pdo->prepare(
+            'SELECT COALESCE(MAX(lot_no), ?) FROM invoice_items WHERE invoice_id = ? AND lot_no >= ? AND lot_no < ?'
+        );
+        $stmt->execute([self::LOT_BASE, $invoiceId, self::LOT_BASE, 900000]);
+        return ((int) $stmt->fetchColumn()) + 1;
+    }
+
+    /**
+     * @return array{id:int, invoice_id:int, invoice_item_id:int, lot_no:int}
+     */
+    public function create(array $data): array
+    {
+        $pdo = Db::pdo();
+        self::ensureTable($pdo);
+        LotState::ensureColumns($pdo);
+
+        $companyId = (int) ($data['company_id'] ?? 0);
+        $amountRaw = preg_replace('/[^0-9.]/', '', (string) ($data['amount'] ?? '')) ?? '';
+        $notes = trim((string) ($data['notes'] ?? ''));
+
+        if ($companyId <= 0) {
+            throw new \InvalidArgumentException('Company is required');
+        }
+        if ($amountRaw === '' || !is_numeric($amountRaw)) {
+            throw new \InvalidArgumentException('Amount must be a number');
+        }
+        $amount = Money::normalize($amountRaw);
+        if (bccomp($amount, '0.00', 2) <= 0) {
+            throw new \InvalidArgumentException('Amount must be greater than zero');
+        }
+
+        $c = $pdo->prepare('SELECT id FROM companies WHERE id = ?');
+        $c->execute([$companyId]);
+        if (!$c->fetch()) {
+            throw new \InvalidArgumentException('Company not found');
+        }
+
+        $internal = self::ensureInternalInvoice($pdo);
+        $lotNo = self::nextStockLotNo($pdo, $internal['invoice_id']);
+        $itemNotes = $notes !== '' ? 'Stock — ' . $notes : 'Stock';
+
+        Db::begin();
+        try {
+            $itemIns = $pdo->prepare(
+                'INSERT INTO invoice_items (
+                    invoice_id, auction_lot_id, lot_no, qty, invoice_amount, start_bid,
+                    company_id, certificate_number, company_price, price_currency,
+                    payment_status, fulfillment_state, notes
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,\'unpaid\',?,?)'
+            );
+            $itemIns->execute([
+                $internal['invoice_id'],
+                null,
+                $lotNo,
+                1,
+                '0.00',
+                null,
+                $companyId,
+                null,
+                $amount,
+                'INR',
+                LotState::BUY,
+                $itemNotes,
+            ]);
+            $itemId = (int) $pdo->lastInsertId();
+
+            $ins = $pdo->prepare(
+                'INSERT INTO stocks (company_id, amount, notes, invoice_id, invoice_item_id)
+                 VALUES (?,?,?,?,?)'
+            );
+            $ins->execute([
+                $companyId,
+                $amount,
+                $notes !== '' ? $notes : null,
+                $internal['invoice_id'],
+                $itemId,
+            ]);
+            $stockId = (int) $pdo->lastInsertId();
+
+            Db::commit();
+            return [
+                'id' => $stockId,
+                'invoice_id' => $internal['invoice_id'],
+                'invoice_item_id' => $itemId,
+                'lot_no' => $lotNo,
+            ];
+        } catch (\Throwable $e) {
+            Db::rollBack();
+            throw $e;
+        }
+    }
+}

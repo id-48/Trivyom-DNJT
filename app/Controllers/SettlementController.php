@@ -11,6 +11,7 @@ use App\Services\GiftService;
 use App\Services\LotState;
 use App\Services\Money;
 use App\Services\SettlementService;
+use App\Services\StockService;
 use PDO;
 
 final class SettlementController
@@ -40,6 +41,7 @@ final class SettlementController
 
         $pdo = Db::pdo();
         GiftService::ensureTable($pdo);
+        StockService::ensureTable($pdo);
 
         $count = $pdo->prepare("SELECT COUNT(*) FROM companies c {$where}");
         $count->execute($params);
@@ -111,14 +113,17 @@ final class SettlementController
         $companyId = (int) $request->param('id');
         $q = trim((string) $request->query('q', ''));
         GiftService::ensureTable(Db::pdo());
+        StockService::ensureTable(Db::pdo());
 
         // Buy lots only — amount is user-entered (0 until they fill Amount on invoice)
         LotState::ensureColumns(Db::pdo());
         $isGift = '(EXISTS (SELECT 1 FROM gifts g WHERE g.invoice_item_id = ii.id) OR ii.lot_no >= 900000)';
+        $isStock = '(EXISTS (SELECT 1 FROM stocks s WHERE s.invoice_item_id = ii.id) OR (ii.lot_no >= 800000 AND ii.lot_no < 900000))';
         $where = 'ii.company_id = ? AND ii.payment_status = \'unpaid\'
                   AND (
                     (i.status = \'paid\' AND ii.fulfillment_state IN (\'buy\', \'ready_for_ship\', \'dispatched\'))
                     OR ' . $isGift . '
+                    OR ' . $isStock . '
                   )';
         $params = [$companyId];
         if ($q !== '') {
@@ -129,6 +134,7 @@ final class SettlementController
                 OR COALESCE(i.bidcard_no, \'\') LIKE ?
                 OR COALESCE(i.client_name, \'\') LIKE ?
                 OR (' . $isGift . ' AND \'Gift diamond\' LIKE ?)
+                OR (' . $isStock . ' AND \'Stock diamond\' LIKE ?)
             )';
             $like = '%' . $q . '%';
             $params[] = $like;
@@ -137,12 +143,16 @@ final class SettlementController
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;
+            $params[] = $like;
         }
 
-        $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.invoice_id, i.bidcard_no, i.client_name, a.auction_no,
+        $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.invoice_id, ii.notes, i.bidcard_no, i.client_name, a.auction_no,
                        {$isGift} AS is_gift,
+                       {$isStock} AS is_stock,
                        (SELECT g.amount FROM gifts g WHERE g.invoice_item_id = ii.id ORDER BY g.id DESC LIMIT 1) AS gift_amount,
+                       (SELECT s.amount FROM stocks s WHERE s.invoice_item_id = ii.id ORDER BY s.id DESC LIMIT 1) AS stock_amount,
                        CASE
+                         WHEN {$isStock} THEN 'Stock diamond'
                          WHEN {$isGift} THEN 'Gift diamond'
                          ELSE COALESCE(al.title, al.final_title, CONCAT('Lot ', ii.lot_no))
                        END AS title
@@ -151,17 +161,24 @@ final class SettlementController
                 JOIN auctions a ON a.id = i.auction_id
                 LEFT JOIN auction_lots al ON al.id = ii.auction_lot_id
                 WHERE {$where}
-                ORDER BY {$isGift} DESC, ii.lot_no ASC";
+                ORDER BY {$isStock} DESC, {$isGift} DESC, ii.lot_no ASC";
         $stmt = Db::pdo()->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$row) {
             $amt = Money::normalize((string) ($row['company_price'] ?? '0'));
             $row['is_gift'] = (int) ($row['is_gift'] ?? 0) === 1;
+            $row['is_stock'] = (int) ($row['is_stock'] ?? 0) === 1;
+            if ($row['is_stock']) {
+                $row['is_gift'] = false;
+            }
             if ($row['is_gift'] && bccomp($amt, '0.00', 2) <= 0 && $row['gift_amount'] !== null) {
                 $amt = Money::normalize((string) $row['gift_amount']);
             }
-            unset($row['gift_amount']);
+            if ($row['is_stock'] && bccomp($amt, '0.00', 2) <= 0 && $row['stock_amount'] !== null) {
+                $amt = Money::normalize((string) $row['stock_amount']);
+            }
+            unset($row['gift_amount'], $row['stock_amount']);
             // Until user enters Buy amount, settlement shows 0
             if (bccomp($amt, '0.00', 2) <= 0) {
                 $row['company_price'] = '0.00';

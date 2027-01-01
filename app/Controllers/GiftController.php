@@ -16,7 +16,7 @@ final class GiftController
     public function index(Request $request): void
     {
         Response::html(View::render('gifts/index', [
-            'pageTitle' => 'Gift',
+            'pageTitle' => 'Gift/Stock',
             'activeNav' => 'gifts',
         ]));
     }

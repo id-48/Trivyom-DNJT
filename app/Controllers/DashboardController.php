@@ -9,6 +9,7 @@ use App\Core\Response;
 use App\Core\View;
 use App\Services\ExpenseService;
 use App\Services\GiftService;
+use App\Services\StockService;
 use App\Services\Money;
 use Throwable;
 use DateInterval;
@@ -58,7 +59,7 @@ final class DashboardController
 
         $pdo = Db::pdo();
         $invDate = $this->invoiceDateSql('i');
-        $where = ["i.status = 'paid'"];
+        $where = ["i.status = 'paid'", 'a.auction_no <> 0'];
         $params = [];
         if ($from !== null && $to !== null) {
             $where[] = "{$invDate} BETWEEN ? AND ?";
@@ -182,22 +183,25 @@ final class DashboardController
     private function computeStats(PDO $pdo, ?string $from, ?string $to): array
     {
         GiftService::ensureTable($pdo);
+        StockService::ensureTable($pdo);
         $invDate = $this->invoiceDateSql('i');
         $filtered = $from !== null && $to !== null;
+        $notStock = 'NOT EXISTS (SELECT 1 FROM stocks s WHERE s.invoice_item_id = ii.id)';
 
         if ($filtered) {
             $auctionsSql = "SELECT COUNT(DISTINCT a.id)
                 FROM auctions a
                 JOIN invoices i ON i.auction_id = a.id
-                WHERE {$invDate} BETWEEN ? AND ?";
+                WHERE a.auction_no <> 0 AND {$invDate} BETWEEN ? AND ?";
             $companiesSql = "SELECT COUNT(DISTINCT c.id)
                 FROM companies c
                 JOIN invoice_items ii ON ii.company_id = c.id
                 JOIN invoices i ON i.id = ii.invoice_id
-                WHERE {$invDate} BETWEEN ? AND ?";
+                JOIN auctions a ON a.id = i.auction_id
+                WHERE a.auction_no <> 0 AND {$invDate} BETWEEN ? AND ?";
             $rangeParams = [$from, $to];
         } else {
-            $auctionsSql = 'SELECT COUNT(*) FROM auctions';
+            $auctionsSql = 'SELECT COUNT(*) FROM auctions WHERE auction_no <> 0';
             $companiesSql = 'SELECT COUNT(*) FROM companies';
             $rangeParams = [];
         }
@@ -211,20 +215,21 @@ final class DashboardController
         $companies = (int) $stmtC->fetchColumn();
 
         if ($filtered) {
-            $unpaidSql = "SELECT COUNT(*) FROM invoices i WHERE i.status = 'unpaid' AND {$invDate} BETWEEN ? AND ?";
+            $unpaidSql = "SELECT COUNT(*) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE i.status = 'unpaid' AND a.auction_no <> 0 AND {$invDate} BETWEEN ? AND ?";
             $unpaidParams = $rangeParams;
-            $receiptsSql = "SELECT COALESCE(SUM(i.receipts_total), 0) FROM invoices i WHERE i.status = 'paid' AND {$invDate} BETWEEN ? AND ?";
-            $surchargeSql = "SELECT COALESCE(SUM(i.surcharge_total), 0) FROM invoices i WHERE {$invDate} BETWEEN ? AND ?";
+            $receiptsSql = "SELECT COALESCE(SUM(i.receipts_total), 0) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE i.status = 'paid' AND a.auction_no <> 0 AND {$invDate} BETWEEN ? AND ?";
+            $surchargeSql = "SELECT COALESCE(SUM(i.surcharge_total), 0) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE a.auction_no <> 0 AND {$invDate} BETWEEN ? AND ?";
             $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
                 WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'
-                  AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched') AND {$invDate} BETWEEN ? AND ?";
+                  AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')
+                  AND {$notStock} AND {$invDate} BETWEEN ? AND ?";
             $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
                 WHERE ii.payment_status = 'paid' AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')
-                  AND {$invDate} BETWEEN ? AND ?";
+                  AND {$notStock} AND {$invDate} BETWEEN ? AND ?";
             $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
                 FROM gifts g
                 LEFT JOIN invoices i ON i.id = g.invoice_id
@@ -232,17 +237,19 @@ final class DashboardController
                   AND (g.invoice_id IS NULL OR i.status = 'paid')
                   AND COALESCE(i.auction_date, DATE(g.created_at)) BETWEEN ? AND ?";
         } else {
-            $unpaidSql = "SELECT COUNT(*) FROM invoices WHERE status = 'unpaid'";
+            $unpaidSql = "SELECT COUNT(*) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE i.status = 'unpaid' AND a.auction_no <> 0";
             $unpaidParams = [];
-            $receiptsSql = "SELECT COALESCE(SUM(receipts_total), 0) FROM invoices WHERE status = 'paid'";
-            $surchargeSql = 'SELECT COALESCE(SUM(surcharge_total), 0) FROM invoices';
+            $receiptsSql = "SELECT COALESCE(SUM(i.receipts_total), 0) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE i.status = 'paid' AND a.auction_no <> 0";
+            $surchargeSql = 'SELECT COALESCE(SUM(i.surcharge_total), 0) FROM invoices i JOIN auctions a ON a.id = i.auction_id WHERE a.auction_no <> 0';
             $pendingSql = "SELECT COALESCE(SUM(ii.company_price), 0)
                 FROM invoice_items ii
                 JOIN invoices i ON i.id = ii.invoice_id
                 WHERE ii.payment_status = 'unpaid' AND i.status = 'paid'
-                  AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')";
-            $paidSql = "SELECT COALESCE(SUM(company_price), 0) FROM invoice_items
-                WHERE payment_status = 'paid' AND fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')";
+                  AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')
+                  AND {$notStock}";
+            $paidSql = "SELECT COALESCE(SUM(ii.company_price), 0) FROM invoice_items ii
+                WHERE ii.payment_status = 'paid' AND ii.fulfillment_state IN ('buy', 'ready_for_ship', 'dispatched')
+                  AND {$notStock}";
             $giftSql = "SELECT COALESCE(SUM(g.amount), 0)
                 FROM gifts g
                 LEFT JOIN invoices i ON i.id = g.invoice_id
@@ -274,6 +281,36 @@ final class DashboardController
         $giftStmt->execute($filtered ? $rangeParams : []);
         $giftPending = $giftStmt->fetchColumn();
         $pending = Money::add(Money::normalize((string) $pending), Money::normalize((string) $giftPending));
+
+        if ($filtered) {
+            $stockPendingSql = "SELECT COALESCE(SUM(s.amount), 0)
+                FROM stocks s
+                LEFT JOIN invoice_items ii ON ii.id = s.invoice_item_id
+                WHERE (ii.id IS NULL OR ii.payment_status = 'unpaid')
+                  AND DATE(s.created_at) BETWEEN ? AND ?";
+            $stockPaidSql = "SELECT COALESCE(SUM(s.amount), 0)
+                FROM stocks s
+                JOIN invoice_items ii ON ii.id = s.invoice_item_id
+                WHERE ii.payment_status = 'paid'
+                  AND DATE(COALESCE(ii.paid_at, s.created_at)) BETWEEN ? AND ?";
+            $stockParams = $rangeParams;
+        } else {
+            $stockPendingSql = "SELECT COALESCE(SUM(s.amount), 0)
+                FROM stocks s
+                LEFT JOIN invoice_items ii ON ii.id = s.invoice_item_id
+                WHERE (ii.id IS NULL OR ii.payment_status = 'unpaid')";
+            $stockPaidSql = "SELECT COALESCE(SUM(s.amount), 0)
+                FROM stocks s
+                JOIN invoice_items ii ON ii.id = s.invoice_item_id
+                WHERE ii.payment_status = 'paid'";
+            $stockParams = [];
+        }
+        $stockPendingStmt = $pdo->prepare($stockPendingSql);
+        $stockPendingStmt->execute($stockParams);
+        $pending = Money::add($pending, Money::normalize((string) $stockPendingStmt->fetchColumn()));
+        $stockPaidStmt = $pdo->prepare($stockPaidSql);
+        $stockPaidStmt->execute($stockParams);
+        $paid = Money::add(Money::normalize((string) $paid), Money::normalize((string) $stockPaidStmt->fetchColumn()));
 
         $totalExpenses = null;
         try {

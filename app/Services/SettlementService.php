@@ -30,6 +30,7 @@ final class SettlementService
         self::ensureBillNoColumn($pdo);
         LotState::ensureColumns($pdo);
         GiftService::ensureTable($pdo);
+        StockService::ensureTable($pdo);
         Db::begin();
         try {
             $placeholders = implode(',', array_fill(0, count($itemIds), '?'));
@@ -37,7 +38,9 @@ final class SettlementService
             $sql = "SELECT ii.id, ii.lot_no, ii.company_price, ii.payment_status, ii.company_id, ii.invoice_id,
                            ii.fulfillment_state, i.status AS invoice_status,
                            (EXISTS (SELECT 1 FROM gifts g WHERE g.invoice_item_id = ii.id) OR ii.lot_no >= 900000) AS is_gift,
-                           (SELECT g.amount FROM gifts g WHERE g.invoice_item_id = ii.id ORDER BY g.id DESC LIMIT 1) AS gift_amount
+                           (EXISTS (SELECT 1 FROM stocks s WHERE s.invoice_item_id = ii.id) OR (ii.lot_no >= 800000 AND ii.lot_no < 900000)) AS is_stock,
+                           (SELECT g.amount FROM gifts g WHERE g.invoice_item_id = ii.id ORDER BY g.id DESC LIMIT 1) AS gift_amount,
+                           (SELECT s.amount FROM stocks s WHERE s.invoice_item_id = ii.id ORDER BY s.id DESC LIMIT 1) AS stock_amount
                     FROM invoice_items ii
                     JOIN invoices i ON i.id = ii.invoice_id
                     WHERE ii.company_id = ? AND ii.id IN ({$placeholders})
@@ -57,13 +60,18 @@ final class SettlementService
                     throw new \InvalidArgumentException('Lot already paid (item #' . $row['id'] . ')');
                 }
                 $isGift = (int) ($row['is_gift'] ?? 0) === 1;
-                if (!$isGift && ($row['invoice_status'] ?? '') !== 'paid') {
+                $isStock = (int) ($row['is_stock'] ?? 0) === 1;
+                if ($isStock) {
+                    $isGift = false;
+                }
+                $special = $isGift || $isStock;
+                if (!$special && ($row['invoice_status'] ?? '') !== 'paid') {
                     throw new \InvalidArgumentException(
                         'Invoice must be Paid before settling lot #' . $row['id']
                     );
                 }
                 $state = LotState::normalize((string) ($row['fulfillment_state'] ?? ''));
-                if (!$isGift && !in_array($state, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true)) {
+                if (!$special && !in_array($state, [LotState::BUY, LotState::READY_FOR_SHIP, LotState::DISPATCHED], true)) {
                     throw new \InvalidArgumentException(
                         'Only Buy lots can be settled (item #' . $row['id'] . ')'
                     );
@@ -71,6 +79,12 @@ final class SettlementService
                 $amount = Money::normalize((string) ($row['company_price'] ?? '0'));
                 if ($isGift && bccomp($amount, '0.00', 2) <= 0 && $row['gift_amount'] !== null) {
                     $amount = Money::normalize((string) $row['gift_amount']);
+                    $row['company_price'] = $amount;
+                    $pdo->prepare('UPDATE invoice_items SET company_price = ? WHERE id = ?')
+                        ->execute([$amount, (int) $row['id']]);
+                }
+                if ($isStock && bccomp($amount, '0.00', 2) <= 0 && $row['stock_amount'] !== null) {
+                    $amount = Money::normalize((string) $row['stock_amount']);
                     $row['company_price'] = $amount;
                     $pdo->prepare('UPDATE invoice_items SET company_price = ? WHERE id = ?')
                         ->execute([$amount, (int) $row['id']]);

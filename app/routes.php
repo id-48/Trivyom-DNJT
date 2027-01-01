@@ -12,6 +12,7 @@ use App\Controllers\InvoiceController;
 use App\Controllers\KitController;
 use App\Controllers\ProfileController;
 use App\Controllers\SettlementController;
+use App\Controllers\StockController;
 use App\Core\Router;
 
 $router = new Router();
@@ -68,6 +69,8 @@ $router->get('/gifts', [GiftController::class, 'index']);
 $router->get('/api/gifts', [GiftController::class, 'list']);
 $router->post('/api/gifts', [GiftController::class, 'store']);
 $router->get('/api/gifts/clients', [GiftController::class, 'clients']);
+$router->get('/api/stocks', [StockController::class, 'list']);
+$router->post('/api/stocks', [StockController::class, 'store']);
 
 $router->get('/delivery', [DeliveryController::class, 'index']);
 $router->get('/api/delivery', [DeliveryController::class, 'list']);
