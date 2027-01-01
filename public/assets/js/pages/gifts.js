@@ -24,7 +24,7 @@ if (root) {
   let currentRows = [];
 
   function colspan() {
-    return 7;
+    return state.tab === 'stock' ? 8 : 7;
   }
 
   function actionsHtml(row) {
@@ -108,6 +108,7 @@ if (root) {
     if (tableHead) {
       tableHead.innerHTML = state.tab === 'stock'
         ? `<tr>
+            <th>#</th>
             <th>Company</th>
             <th>Shape</th>
             <th>Amount</th>
@@ -164,9 +165,11 @@ if (root) {
             : 'Add a gift linked to an auction client and company.',
         })}</td></tr>`;
       } else if (state.tab === 'stock') {
+        const offset = ((meta.page || 1) - 1) * (meta.per_page || 10);
         tableBody.innerHTML = rows
           .map(
-            (row) => `<tr>
+            (row, i) => `<tr>
+              <td data-label="#">${offset + i + 1}</td>
               <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(row.company_name || '—')}</span></td>
               <td data-label="Shape"><span class="chip chip--truncate">${escapeHtml(row.shape_name || '—')}</span></td>
               <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
