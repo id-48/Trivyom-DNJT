@@ -124,7 +124,7 @@ final class ExpenseService
                 INNER JOIN persons p ON p.id = e.person_id
                 INNER JOIN categories c ON c.id = e.category_id
                 {$whereSql}
-                ORDER BY e.created_at DESC, e.id DESC
+                ORDER BY e.created_at ASC, e.id ASC
                 LIMIT {$perPage} OFFSET {$offset}";
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
@@ -147,10 +147,7 @@ final class ExpenseService
      */
     private function listFromApi(array $filters): array
     {
-        $query = [
-            'page' => (string) $filters['page'],
-            'limit' => (string) $filters['per_page'],
-        ];
+        $query = [];
         if ($filters['q'] !== '') {
             $query['q'] = $filters['q'];
         }
@@ -161,18 +158,36 @@ final class ExpenseService
             $query['category_id'] = (string) $filters['category_id'];
         }
 
-        $payload = $this->apiGet('/api/entries/list.php?' . http_build_query($query));
-        $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
-        $items = is_array($data['items'] ?? null) ? $data['items'] : [];
-        $total = (int) ($data['total'] ?? 0);
+        $items = [];
+        $total = 0;
+        $page = 1;
+        $guard = 0;
+        do {
+            $query['page'] = (string) $page;
+            $query['limit'] = '50';
+            $payload = $this->apiGet('/api/entries/list.php?' . http_build_query($query));
+            $data = is_array($payload['data'] ?? null) ? $payload['data'] : [];
+            $batch = is_array($data['items'] ?? null) ? $data['items'] : [];
+            $total = (int) ($data['total'] ?? $total);
+            foreach ($batch as $item) {
+                if (is_array($item)) {
+                    $items[] = $item;
+                }
+            }
+            $hasMore = !empty($data['has_more']);
+            $page++;
+            $guard++;
+        } while ($hasMore && $guard < 200);
+
+        $items = array_reverse($items);
         $perPage = $filters['per_page'];
         $pages = max(1, (int) ceil($total / max(1, $perPage)));
+        $offset = ($filters['page'] - 1) * $perPage;
+        $slice = array_slice($items, $offset, $perPage);
 
         $rows = [];
-        foreach ($items as $item) {
-            if (is_array($item)) {
-                $rows[] = $this->shapeEntry($item);
-            }
+        foreach ($slice as $item) {
+            $rows[] = $this->shapeEntry($item);
         }
 
         return [$rows, [
