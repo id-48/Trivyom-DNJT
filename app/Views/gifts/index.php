@@ -50,10 +50,11 @@ declare(strict_types=1);
                         <th>Amount</th>
                         <th>Notes</th>
                         <th>Date</th>
+                        <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody data-table-body>
-                    <tr><td colspan="6"><div class="skeleton skeleton-row"></div></td></tr>
+                    <tr><td colspan="7"><div class="skeleton skeleton-row"></div></td></tr>
                 </tbody>
             </table>
         </div>

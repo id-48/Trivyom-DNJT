@@ -50,10 +50,12 @@ final class GiftController
         $pages = max(1, (int) ceil($total / $perPage));
         $offset = ($page - 1) * $perPage;
 
-        $sql = "SELECT g.*, a.auction_no, c.name AS company_name
+        $sql = "SELECT g.*, a.auction_no, c.name AS company_name,
+                       COALESCE(ii.payment_status, 'unpaid') AS payment_status
                 FROM gifts g
                 JOIN auctions a ON a.id = g.auction_id
                 JOIN companies c ON c.id = g.company_id
+                LEFT JOIN invoice_items ii ON ii.id = g.invoice_item_id
                 WHERE {$where}
                 ORDER BY g.created_at DESC, g.id DESC
                 LIMIT {$perPage} OFFSET {$offset}";
@@ -88,6 +90,42 @@ final class GiftController
             Response::json(true, $result);
         } catch (\InvalidArgumentException $e) {
             Response::json(false, null, $e->getMessage(), null, 422);
+        } catch (\Throwable $e) {
+            Response::json(false, null, $e->getMessage(), null, 500);
+        }
+    }
+
+    public function update(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            $result = (new GiftService())->update($id, [
+                'auction_id' => $request->input('auction_id'),
+                'invoice_id' => $request->input('invoice_id'),
+                'client_name' => $request->input('client_name'),
+                'bidcard_no' => $request->input('bidcard_no'),
+                'company_id' => $request->input('company_id'),
+                'amount' => $request->input('amount'),
+                'notes' => $request->input('notes'),
+            ]);
+            Response::json(true, $result);
+        } catch (\InvalidArgumentException $e) {
+            $status = $e->getMessage() === 'Gift not found' ? 404 : 422;
+            Response::json(false, null, $e->getMessage(), null, $status);
+        } catch (\Throwable $e) {
+            Response::json(false, null, $e->getMessage(), null, 500);
+        }
+    }
+
+    public function destroy(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            (new GiftService())->delete($id);
+            Response::json(true, ['deleted' => true, 'id' => $id]);
+        } catch (\InvalidArgumentException $e) {
+            $status = $e->getMessage() === 'Gift not found' ? 404 : 422;
+            Response::json(false, null, $e->getMessage(), null, $status);
         } catch (\Throwable $e) {
             Response::json(false, null, $e->getMessage(), null, 500);
         }

@@ -1,6 +1,6 @@
 import { api, escapeHtml, formatDate, formatMoneyInr } from '../core.js';
 import { toast } from '../ui/toast.js';
-import { openDialog } from '../ui/dialog.js';
+import { openDialog, confirmDialog } from '../ui/dialog.js';
 import { createSearchSelect } from '../ui/searchSelect.js';
 import { renderPagination, readPaginationFromUrl } from '../ui/pager.js';
 import { emptyStateHtml } from '../ui/emptyState.js';
@@ -21,8 +21,23 @@ if (root) {
     shape_id: url.searchParams.get('shape_id') || '',
   };
 
+  let currentRows = [];
+
   function colspan() {
-    return state.tab === 'stock' ? 6 : 6;
+    return 7;
+  }
+
+  function actionsHtml(row) {
+    return `<td data-label="Actions">
+      <div class="data-table__actions">
+        <button type="button" class="btn btn-icon btn-outline btn-icon--sm" data-edit="${row.id}" aria-label="Edit">
+          <svg class="icon"><use href="#icon-pencil"></use></svg>
+        </button>
+        <button type="button" class="btn btn-icon btn-danger-soft btn-icon--sm" data-delete="${row.id}" aria-label="Delete">
+          <svg class="icon"><use href="#icon-trash"></use></svg>
+        </button>
+      </div>
+    </td>`;
   }
 
   function formatCarat(value) {
@@ -99,6 +114,7 @@ if (root) {
             <th>Carat</th>
             <th>Notes</th>
             <th>Date</th>
+            <th>Actions</th>
           </tr>`
         : `<tr>
             <th>Auction</th>
@@ -107,6 +123,7 @@ if (root) {
             <th>Amount</th>
             <th>Notes</th>
             <th>Date</th>
+            <th>Actions</th>
           </tr>`;
     }
   }
@@ -130,6 +147,7 @@ if (root) {
       const path = state.tab === 'stock' ? '/api/stocks' : '/api/gifts';
       const res = await api(`${path}?${qs}`);
       const rows = res.data || [];
+      currentRows = rows;
       const meta = res.meta || {};
       const countEl = document.querySelector('[data-count]');
       const noun = state.tab === 'stock' ? 'stock entries' : 'gifts';
@@ -155,6 +173,7 @@ if (root) {
               <td data-label="Carat">${escapeHtml(formatCarat(row.carat))}</td>
               <td data-label="Notes">${escapeHtml(row.notes || '—')}</td>
               <td data-label="Date">${escapeHtml(formatDate(row.created_at))}</td>
+              ${actionsHtml(row)}
             </tr>`
           )
           .join('');
@@ -171,6 +190,7 @@ if (root) {
               <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
               <td data-label="Notes">${escapeHtml(row.notes || '—')}</td>
               <td data-label="Date">${escapeHtml(formatDate(row.created_at))}</td>
+              ${actionsHtml(row)}
             </tr>`
           )
           .join('');
@@ -203,7 +223,8 @@ if (root) {
     });
   }
 
-  async function openAddGift() {
+  async function openGiftDialog(row = null) {
+    const isEdit = Boolean(row);
     const wrap = document.createElement('div');
     wrap.innerHTML = `
       <form data-gift-form>
@@ -221,11 +242,11 @@ if (root) {
         </div>
         <div class="field">
           <label class="field__label">Amount *</label>
-          <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+          <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${escapeHtml(row?.amount || '')}" />
         </div>
         <div class="field">
           <label class="field__label">Notes</label>
-          <textarea class="textarea" name="notes" placeholder="Optional notes"></textarea>
+          <textarea class="textarea" name="notes" placeholder="Optional notes">${escapeHtml(row?.notes || '')}</textarea>
         </div>
       </form>
     `;
@@ -233,12 +254,14 @@ if (root) {
     bindDecimalInput(form.querySelector('[name="amount"]'));
 
     let selectedClient = null;
+    let filling = false;
 
     const auctionSelect = createSearchSelect(wrap.querySelector('[data-auction-select]'), {
       placeholder: 'Select auction…',
       fetchUrl: (q) => `/api/auctions/options?q=${encodeURIComponent(q)}`,
       mapRow: (row) => ({ id: row.id, label: `Auction #${row.auction_no}` }),
       onChange: () => {
+        if (filling) return;
         selectedClient = null;
         clientSelect.setValue(null);
         clientSelect.load('').catch(() => {});
@@ -252,12 +275,12 @@ if (root) {
         if (!auctionId) return `/api/gifts/clients?auction_id=0&q=${encodeURIComponent(q)}`;
         return `/api/gifts/clients?auction_id=${encodeURIComponent(String(auctionId))}&q=${encodeURIComponent(q)}`;
       },
-      mapRow: (row) => ({
-        id: row.id,
-        label: `${row.client_name}${row.bidcard_no ? ` · Bidcard ${row.bidcard_no}` : ''}`,
-        meta: row.bidcard_no ? `Bidcard ${row.bidcard_no}` : '',
-        client_name: row.client_name,
-        bidcard_no: row.bidcard_no,
+      mapRow: (item) => ({
+        id: item.id,
+        label: `${item.client_name}${item.bidcard_no ? ` · Bidcard ${item.bidcard_no}` : ''}`,
+        meta: item.bidcard_no ? `Bidcard ${item.bidcard_no}` : '',
+        client_name: item.client_name,
+        bidcard_no: item.bidcard_no,
       }),
       onChange: (opt) => {
         selectedClient = opt;
@@ -267,14 +290,32 @@ if (root) {
     const companySelect = createSearchSelect(wrap.querySelector('[data-company-select]'), {
       placeholder: 'Select company…',
       fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
+      mapRow: (item) => ({ id: item.id, label: item.name }),
     });
 
-    auctionSelect.load('').catch(() => {});
-    companySelect.load('').catch(() => {});
+    filling = true;
+    await Promise.all([
+      auctionSelect.load(''),
+      companySelect.load(''),
+    ]);
+    if (isEdit) {
+      await auctionSelect.setValue(row.auction_id);
+      await clientSelect.load('');
+      await clientSelect.setValue(row.invoice_id);
+      if (!selectedClient?.client_name) {
+        selectedClient = {
+          id: row.invoice_id,
+          client_name: row.client_name,
+          bidcard_no: row.bidcard_no,
+          label: row.client_name,
+        };
+      }
+      await companySelect.setValue(row.company_id);
+    }
+    filling = false;
 
     await openDialog({
-      title: 'Add Gift',
+      title: isEdit ? 'Edit Gift' : 'Add Gift',
       body: wrap,
       confirmLabel: 'Save',
       loadingLabel: 'Saving…',
@@ -302,19 +343,22 @@ if (root) {
           throw new Error('validation');
         }
 
-        await api('/api/gifts', {
-          method: 'POST',
-          json: {
-            auction_id: Number(auctionId),
-            invoice_id: Number(clientOpt.id),
-            client_name: clientOpt.client_name || String(clientOpt.label || '').split(' · ')[0],
-            bidcard_no: clientOpt.bidcard_no || null,
-            company_id: Number(companyId),
-            amount,
-            notes: notes || null,
-          },
-        });
-        toast('Gift saved — invoice me diamond entry add ho gayi', 'success');
+        const payload = {
+          auction_id: Number(auctionId),
+          invoice_id: Number(clientOpt.id),
+          client_name: clientOpt.client_name || String(clientOpt.label || '').split(' · ')[0],
+          bidcard_no: clientOpt.bidcard_no || null,
+          company_id: Number(companyId),
+          amount,
+          notes: notes || null,
+        };
+        if (isEdit) {
+          await api(`/api/gifts/${row.id}`, { method: 'PUT', json: payload });
+          toast('Gift updated', 'success');
+        } else {
+          await api('/api/gifts', { method: 'POST', json: payload });
+          toast('Gift saved — invoice me diamond entry add ho gayi', 'success');
+        }
         load();
       },
     });
@@ -354,7 +398,8 @@ if (root) {
     return created;
   }
 
-  async function openAddStock() {
+  async function openStockDialog(row = null) {
+    const isEdit = Boolean(row);
     const wrap = document.createElement('div');
     wrap.innerHTML = `
       <form data-stock-form>
@@ -373,15 +418,15 @@ if (root) {
         </div>
         <div class="field">
           <label class="field__label">Amount *</label>
-          <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+          <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${escapeHtml(row?.amount || '')}" />
         </div>
         <div class="field">
           <label class="field__label">Total carat *</label>
-          <input class="input" name="carat" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+          <input class="input" name="carat" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${escapeHtml(row?.carat || '')}" />
         </div>
         <div class="field">
           <label class="field__label">Notes</label>
-          <textarea class="textarea" name="notes" placeholder="Optional notes"></textarea>
+          <textarea class="textarea" name="notes" placeholder="Optional notes">${escapeHtml(row?.notes || '')}</textarea>
         </div>
       </form>
     `;
@@ -392,15 +437,21 @@ if (root) {
     const companySelect = createSearchSelect(wrap.querySelector('[data-company-select]'), {
       placeholder: 'Select company…',
       fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
+      mapRow: (item) => ({ id: item.id, label: item.name }),
     });
     const shapeSelect = createSearchSelect(wrap.querySelector('[data-shape-select]'), {
       placeholder: 'Select shape…',
       fetchUrl: (q) => `/api/stocks/shapes?q=${encodeURIComponent(q)}`,
-      mapRow: (row) => ({ id: row.id, label: row.name }),
+      mapRow: (item) => ({ id: item.id, label: item.name }),
     });
-    companySelect.load('').catch(() => {});
-    shapeSelect.load('').catch(() => {});
+    await Promise.all([
+      companySelect.load(''),
+      shapeSelect.load(''),
+    ]);
+    if (isEdit) {
+      await companySelect.setValue(row.company_id);
+      if (row.shape_id) await shapeSelect.setValue(row.shape_id);
+    }
 
     form.querySelector('[data-add-shape]')?.addEventListener('click', async () => {
       try {
@@ -416,7 +467,7 @@ if (root) {
     });
 
     await openDialog({
-      title: 'Add Stock',
+      title: isEdit ? 'Edit Stock' : 'Add Stock',
       body: wrap,
       confirmLabel: 'Save',
       loadingLabel: 'Saving…',
@@ -444,17 +495,20 @@ if (root) {
           throw new Error('validation');
         }
 
-        await api('/api/stocks', {
-          method: 'POST',
-          json: {
-            company_id: Number(companyId),
-            shape_id: Number(shapeId),
-            amount,
-            carat,
-            notes: notes || null,
-          },
-        });
-        toast('Stock saved — company settlement me diamond entry add ho gayi', 'success');
+        const payload = {
+          company_id: Number(companyId),
+          shape_id: Number(shapeId),
+          amount,
+          carat,
+          notes: notes || null,
+        };
+        if (isEdit) {
+          await api(`/api/stocks/${row.id}`, { method: 'PUT', json: payload });
+          toast('Stock updated', 'success');
+        } else {
+          await api('/api/stocks', { method: 'POST', json: payload });
+          toast('Stock saved — company settlement me diamond entry add ho gayi', 'success');
+        }
         await loadShapes();
         load();
       },
@@ -481,10 +535,54 @@ if (root) {
     const btn = e.target.closest('[data-add]');
     if (!btn) return;
     e.preventDefault();
-    const open = state.tab === 'stock' ? openAddStock : openAddGift;
+    const open = state.tab === 'stock' ? openStockDialog : openGiftDialog;
     open().catch((err) => {
       if (err?.message && err.message !== 'validation') toast(err.message, 'error');
     });
+  });
+
+  tableBody.addEventListener('click', async (e) => {
+    const edit = e.target.closest('[data-edit]');
+    const del = e.target.closest('[data-delete]');
+    if (edit) {
+      const id = edit.getAttribute('data-edit');
+      const row = currentRows.find((item) => String(item.id) === String(id));
+      if (!row) return;
+      if (row.payment_status === 'paid') {
+        toast(state.tab === 'stock'
+          ? 'This stock is already settled and cannot be edited'
+          : 'This gift is already settled and cannot be edited', 'error');
+        return;
+      }
+      const open = state.tab === 'stock' ? openStockDialog : openGiftDialog;
+      open(row).catch((err) => {
+        if (err?.message && err.message !== 'validation') toast(err.message, 'error');
+      });
+      return;
+    }
+    if (!del) return;
+    const id = del.getAttribute('data-delete');
+    const row = currentRows.find((item) => String(item.id) === String(id));
+    if (row?.payment_status === 'paid') {
+      toast(state.tab === 'stock'
+        ? 'This stock is already settled and cannot be deleted'
+        : 'This gift is already settled and cannot be deleted', 'error');
+      return;
+    }
+    const noun = state.tab === 'stock' ? 'stock' : 'gift';
+    const ok = await confirmDialog(`Delete this ${noun}?`, {
+      title: state.tab === 'stock' ? 'Delete stock' : 'Delete gift',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api(state.tab === 'stock' ? `/api/stocks/${id}` : `/api/gifts/${id}`, { method: 'DELETE' });
+      toast(state.tab === 'stock' ? 'Stock deleted' : 'Gift deleted', 'success');
+      if (state.tab === 'stock') await loadShapes();
+      load();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
   });
 
   shapeFilter?.addEventListener('change', () => {

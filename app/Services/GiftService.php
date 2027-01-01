@@ -230,4 +230,243 @@ final class GiftService
             throw $e;
         }
     }
+
+    /**
+     * @return array{id:int, invoice_id:int, invoice_item_id:int}
+     */
+    public function update(int $id, array $data): array
+    {
+        $pdo = Db::pdo();
+        self::ensureTable($pdo);
+        LotState::ensureColumns($pdo);
+
+        $gift = $this->find($pdo, $id);
+        if ($this->isLocked($pdo, isset($gift['invoice_item_id']) ? (int) $gift['invoice_item_id'] : 0)) {
+            throw new \InvalidArgumentException('This gift is already settled and cannot be edited');
+        }
+
+        $parsed = $this->parseInput($pdo, $data);
+        $itemNotes = $parsed['notes'] !== '' ? 'Gift — ' . $parsed['notes'] : 'Gift';
+        $itemId = (int) ($gift['invoice_item_id'] ?? 0);
+        $currentInvoiceId = (int) ($gift['invoice_id'] ?? 0);
+
+        Db::begin();
+        try {
+            if ($itemId > 0) {
+                $exists = $pdo->prepare('SELECT id FROM invoice_items WHERE id = ?');
+                $exists->execute([$itemId]);
+                if (!$exists->fetch()) {
+                    $itemId = 0;
+                }
+            }
+
+            if ($itemId <= 0) {
+                $lotNo = $this->nextGiftLotNo($pdo, $parsed['invoice_id']);
+                $itemId = $this->insertItem($pdo, $parsed['invoice_id'], $lotNo, $parsed['company_id'], $parsed['amount'], $itemNotes);
+            } elseif ($parsed['invoice_id'] !== $currentInvoiceId) {
+                $lotNo = $this->nextGiftLotNo($pdo, $parsed['invoice_id']);
+                $pdo->prepare(
+                    'UPDATE invoice_items
+                     SET invoice_id = ?, lot_no = ?, company_id = ?, company_price = ?, notes = ?, fulfillment_state = ?
+                     WHERE id = ?'
+                )->execute([
+                    $parsed['invoice_id'],
+                    $lotNo,
+                    $parsed['company_id'],
+                    $parsed['amount'],
+                    $itemNotes,
+                    LotState::BUY,
+                    $itemId,
+                ]);
+            } else {
+                $pdo->prepare(
+                    'UPDATE invoice_items
+                     SET company_id = ?, company_price = ?, notes = ?, fulfillment_state = ?
+                     WHERE id = ?'
+                )->execute([
+                    $parsed['company_id'],
+                    $parsed['amount'],
+                    $itemNotes,
+                    LotState::BUY,
+                    $itemId,
+                ]);
+            }
+
+            $pdo->prepare(
+                'UPDATE gifts
+                 SET auction_id = ?, invoice_id = ?, invoice_item_id = ?, client_name = ?, bidcard_no = ?,
+                     company_id = ?, amount = ?, notes = ?
+                 WHERE id = ?'
+            )->execute([
+                $parsed['auction_id'],
+                $parsed['invoice_id'],
+                $itemId,
+                $parsed['client_name'],
+                $parsed['bidcard'] !== '' ? $parsed['bidcard'] : null,
+                $parsed['company_id'],
+                $parsed['amount'],
+                $parsed['notes'] !== '' ? $parsed['notes'] : null,
+                $id,
+            ]);
+
+            Db::commit();
+            return [
+                'id' => $id,
+                'invoice_id' => $parsed['invoice_id'],
+                'invoice_item_id' => $itemId,
+            ];
+        } catch (\Throwable $e) {
+            Db::rollBack();
+            throw $e;
+        }
+    }
+
+    public function delete(int $id): void
+    {
+        $pdo = Db::pdo();
+        self::ensureTable($pdo);
+        $gift = $this->find($pdo, $id);
+        $itemId = (int) ($gift['invoice_item_id'] ?? 0);
+        if ($this->isLocked($pdo, $itemId)) {
+            throw new \InvalidArgumentException('This gift is already settled and cannot be deleted');
+        }
+
+        Db::begin();
+        try {
+            $pdo->prepare('DELETE FROM gifts WHERE id = ?')->execute([$id]);
+            if ($itemId > 0) {
+                $pdo->prepare('DELETE FROM invoice_items WHERE id = ?')->execute([$itemId]);
+            }
+            Db::commit();
+        } catch (\Throwable $e) {
+            Db::rollBack();
+            throw $e;
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function find(PDO $pdo, int $id): array
+    {
+        $stmt = $pdo->prepare('SELECT * FROM gifts WHERE id = ?');
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            throw new \InvalidArgumentException('Gift not found');
+        }
+        return $row;
+    }
+
+    private function isLocked(PDO $pdo, int $itemId): bool
+    {
+        if ($itemId <= 0) {
+            return false;
+        }
+        $status = $pdo->prepare('SELECT payment_status FROM invoice_items WHERE id = ?');
+        $status->execute([$itemId]);
+        if ($status->fetchColumn() === 'paid') {
+            return true;
+        }
+        $linked = $pdo->prepare('SELECT COUNT(*) FROM settlement_items WHERE invoice_item_id = ?');
+        $linked->execute([$itemId]);
+        return (int) $linked->fetchColumn() > 0;
+    }
+
+    /**
+     * @return array{auction_id:int,invoice_id:int,company_id:int,client_name:string,bidcard:string,amount:string,notes:string}
+     */
+    private function parseInput(PDO $pdo, array $data): array
+    {
+        $auctionId = (int) ($data['auction_id'] ?? 0);
+        $companyId = (int) ($data['company_id'] ?? 0);
+        $clientName = trim((string) ($data['client_name'] ?? ''));
+        $bidcard = trim((string) ($data['bidcard_no'] ?? ''));
+        $invoiceId = isset($data['invoice_id']) && $data['invoice_id'] !== '' && $data['invoice_id'] !== null
+            ? (int) $data['invoice_id']
+            : 0;
+        $amountRaw = preg_replace('/[^0-9.]/', '', (string) ($data['amount'] ?? '')) ?? '';
+        $notes = trim((string) ($data['notes'] ?? ''));
+
+        if ($auctionId <= 0) {
+            throw new \InvalidArgumentException('Auction is required');
+        }
+        if ($invoiceId <= 0) {
+            throw new \InvalidArgumentException('Client invoice is required');
+        }
+        if ($companyId <= 0) {
+            throw new \InvalidArgumentException('Company is required');
+        }
+        if ($amountRaw === '' || !is_numeric($amountRaw)) {
+            throw new \InvalidArgumentException('Amount must be a number');
+        }
+        $amount = Money::normalize($amountRaw);
+        if (bccomp($amount, '0.00', 2) <= 0) {
+            throw new \InvalidArgumentException('Amount must be greater than zero');
+        }
+
+        $a = $pdo->prepare('SELECT id FROM auctions WHERE id = ?');
+        $a->execute([$auctionId]);
+        if (!$a->fetch()) {
+            throw new \InvalidArgumentException('Auction not found');
+        }
+        $c = $pdo->prepare('SELECT id FROM companies WHERE id = ?');
+        $c->execute([$companyId]);
+        if (!$c->fetch()) {
+            throw new \InvalidArgumentException('Company not found');
+        }
+
+        $i = $pdo->prepare('SELECT id, client_name, bidcard_no FROM invoices WHERE id = ? AND auction_id = ?');
+        $i->execute([$invoiceId, $auctionId]);
+        $inv = $i->fetch(PDO::FETCH_ASSOC);
+        if (!$inv) {
+            throw new \InvalidArgumentException('Client invoice not found for this auction');
+        }
+        if ($clientName === '') {
+            $clientName = (string) $inv['client_name'];
+        }
+        if ($bidcard === '') {
+            $bidcard = (string) ($inv['bidcard_no'] ?? '');
+        }
+
+        return [
+            'auction_id' => $auctionId,
+            'invoice_id' => $invoiceId,
+            'company_id' => $companyId,
+            'client_name' => $clientName,
+            'bidcard' => $bidcard,
+            'amount' => $amount,
+            'notes' => $notes,
+        ];
+    }
+
+    private function insertItem(
+        PDO $pdo,
+        int $invoiceId,
+        int $lotNo,
+        int $companyId,
+        string $amount,
+        string $notes
+    ): int {
+        $itemIns = $pdo->prepare(
+            'INSERT INTO invoice_items (
+                invoice_id, auction_lot_id, lot_no, qty, invoice_amount, start_bid,
+                company_id, certificate_number, company_price, price_currency,
+                payment_status, fulfillment_state, notes
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,\'unpaid\',?,?)'
+        );
+        $itemIns->execute([
+            $invoiceId,
+            null,
+            $lotNo,
+            1,
+            '0.00',
+            null,
+            $companyId,
+            null,
+            $amount,
+            'INR',
+            LotState::BUY,
+            $notes,
+        ]);
+        return (int) $pdo->lastInsertId();
+    }
 }

@@ -123,4 +123,38 @@ final class StockController
             Response::json(false, null, $e->getMessage(), null, 500);
         }
     }
+
+    public function update(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            $result = (new StockService())->update($id, [
+                'company_id' => $request->input('company_id'),
+                'shape_id' => $request->input('shape_id'),
+                'amount' => $request->input('amount'),
+                'carat' => $request->input('carat'),
+                'notes' => $request->input('notes'),
+            ]);
+            Response::json(true, $result);
+        } catch (\InvalidArgumentException $e) {
+            $status = $e->getMessage() === 'Stock not found' ? 404 : 422;
+            Response::json(false, null, $e->getMessage(), null, $status);
+        } catch (\Throwable $e) {
+            Response::json(false, null, $e->getMessage(), null, 500);
+        }
+    }
+
+    public function destroy(Request $request): void
+    {
+        $id = (int) $request->param('id');
+        try {
+            (new StockService())->delete($id);
+            Response::json(true, ['deleted' => true, 'id' => $id]);
+        } catch (\InvalidArgumentException $e) {
+            $status = $e->getMessage() === 'Stock not found' ? 404 : 422;
+            Response::json(false, null, $e->getMessage(), null, $status);
+        } catch (\Throwable $e) {
+            Response::json(false, null, $e->getMessage(), null, 500);
+        }
+    }
 }
