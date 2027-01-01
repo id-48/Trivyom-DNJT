@@ -136,17 +136,27 @@ CREATE TABLE gifts (
   CONSTRAINT fk_gift_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+CREATE TABLE stock_shapes (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
 CREATE TABLE stocks (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   company_id INT UNSIGNED NOT NULL,
+  shape_id INT UNSIGNED NULL,
   amount DECIMAL(12,2) NOT NULL,
+  carat DECIMAL(12,3) NOT NULL DEFAULT 0.000,
   notes TEXT NULL,
   invoice_id INT UNSIGNED NULL,
   invoice_item_id INT UNSIGNED NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_stock_company (company_id),
+  KEY idx_stock_shape (shape_id),
   KEY idx_stock_item (invoice_item_id),
   CONSTRAINT fk_stock_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_stock_shape FOREIGN KEY (shape_id) REFERENCES stock_shapes(id) ON DELETE RESTRICT,
   CONSTRAINT fk_stock_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 

@@ -11,15 +11,24 @@ if (root) {
   const tableHead = root.querySelector('[data-table-head]');
   const paginationEl = root.querySelector('[data-pagination]');
   const searchInput = root.querySelector('[data-search]');
+  const shapeFilter = root.querySelector('[data-shape-filter]');
+  const stockSummaries = root.querySelector('[data-stock-summaries]');
   const addLabel = document.querySelector('[data-add-label]');
   const url = new URL(window.location.href);
   let state = {
     ...readPaginationFromUrl(),
     tab: url.searchParams.get('tab') === 'stock' ? 'stock' : 'gift',
+    shape_id: url.searchParams.get('shape_id') || '',
   };
 
   function colspan() {
-    return state.tab === 'stock' ? 4 : 6;
+    return state.tab === 'stock' ? 6 : 6;
+  }
+
+  function formatCarat(value) {
+    const n = Number(value);
+    if (Number.isNaN(n)) return '—';
+    return `${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ct`;
   }
 
   function writeUrl() {
@@ -30,7 +39,40 @@ if (root) {
     else u.searchParams.delete('q');
     if (state.tab === 'stock') u.searchParams.set('tab', 'stock');
     else u.searchParams.delete('tab');
+    if (state.tab === 'stock' && state.shape_id) u.searchParams.set('shape_id', state.shape_id);
+    else u.searchParams.delete('shape_id');
     window.history.replaceState({}, '', u);
+  }
+
+  function fillShapeFilter(items) {
+    if (!shapeFilter) return;
+    const current = String(state.shape_id || '');
+    const options = ['<option value="">All shapes</option>'];
+    (items || []).forEach((item) => {
+      const id = String(item.id ?? '');
+      const sel = id === current ? ' selected' : '';
+      options.push(`<option value="${escapeHtml(id)}"${sel}>${escapeHtml(item.name || '')}</option>`);
+    });
+    shapeFilter.innerHTML = options.join('');
+  }
+
+  function renderStockSummaries(meta) {
+    const totalCard = document.querySelector('[data-total-carat-card]');
+    const totalValue = document.querySelector('[data-total-carat-value]');
+    const shapeCard = document.querySelector('[data-shape-carat-card]');
+    const shapeValue = document.querySelector('[data-shape-carat-value]');
+    const shapeName = document.querySelector('[data-shape-carat-name]');
+    if (stockSummaries) stockSummaries.hidden = state.tab !== 'stock';
+    if (totalValue) totalValue.textContent = formatCarat(meta.total_carat ?? 0);
+    if (totalCard) totalCard.hidden = state.tab !== 'stock';
+    if (!shapeCard || !shapeValue) return;
+    if (state.tab !== 'stock' || !state.shape_id || meta.shape_carat === undefined || meta.shape_carat === null) {
+      shapeCard.hidden = true;
+      return;
+    }
+    shapeCard.hidden = false;
+    shapeValue.textContent = formatCarat(meta.shape_carat);
+    if (shapeName) shapeName.textContent = meta.shape_name ? `Total for ${meta.shape_name}` : '';
   }
 
   function paintChrome() {
@@ -42,14 +84,18 @@ if (root) {
     if (addLabel) addLabel.textContent = state.tab === 'stock' ? 'Add Stock' : 'Add Gift';
     if (searchInput) {
       searchInput.placeholder = state.tab === 'stock'
-        ? 'Search company, notes, amount…'
+        ? 'Search company, shape, notes, carat…'
         : 'Search client, company, auction…';
     }
+    if (shapeFilter) shapeFilter.hidden = state.tab !== 'stock';
+    if (stockSummaries) stockSummaries.hidden = state.tab !== 'stock';
     if (tableHead) {
       tableHead.innerHTML = state.tab === 'stock'
         ? `<tr>
             <th>Company</th>
+            <th>Shape</th>
             <th>Amount</th>
+            <th>Carat</th>
             <th>Notes</th>
             <th>Date</th>
           </tr>`
@@ -64,6 +110,11 @@ if (root) {
     }
   }
 
+  async function loadShapes() {
+    const res = await api('/api/stocks/shapes');
+    fillShapeFilter(res.data || []);
+  }
+
   async function load() {
     writeUrl();
     paintChrome();
@@ -74,6 +125,7 @@ if (root) {
         per_page: String(state.per_page),
         q: state.q || '',
       });
+      if (state.tab === 'stock' && state.shape_id) qs.set('shape_id', state.shape_id);
       const path = state.tab === 'stock' ? '/api/stocks' : '/api/gifts';
       const res = await api(`${path}?${qs}`);
       const rows = res.data || [];
@@ -81,13 +133,15 @@ if (root) {
       const countEl = document.querySelector('[data-count]');
       const noun = state.tab === 'stock' ? 'stock entries' : 'gifts';
       if (countEl) countEl.textContent = `${(meta.total || 0).toLocaleString()} ${noun}`;
+      if (state.tab === 'stock') renderStockSummaries(meta);
+      else if (stockSummaries) stockSummaries.hidden = true;
 
       if (!rows.length) {
         tableBody.innerHTML = `<tr><td colspan="${colspan()}">${emptyStateHtml({
           icon: 'gift',
           title: state.tab === 'stock' ? 'No stock' : 'No gifts',
           text: state.tab === 'stock'
-            ? 'Add stock for a company with amount and notes.'
+            ? 'Add stock for a company with shape, amount, carat, and notes.'
             : 'Add a gift linked to an auction client and company.',
         })}</td></tr>`;
       } else if (state.tab === 'stock') {
@@ -95,7 +149,9 @@ if (root) {
           .map(
             (row) => `<tr>
               <td data-label="Company"><span class="chip chip--truncate">${escapeHtml(row.company_name || '—')}</span></td>
+              <td data-label="Shape"><span class="chip chip--truncate">${escapeHtml(row.shape_name || '—')}</span></td>
               <td data-label="Amount" class="money">${formatMoneyInr(row.amount)}</td>
+              <td data-label="Carat">${escapeHtml(formatCarat(row.carat))}</td>
               <td data-label="Notes">${escapeHtml(row.notes || '—')}</td>
               <td data-label="Date">${escapeHtml(formatDate(row.created_at))}</td>
             </tr>`
@@ -130,8 +186,20 @@ if (root) {
         },
       });
     } catch (err) {
+      if (state.tab === 'stock') renderStockSummaries({});
       toast(err.message, 'error');
     }
+  }
+
+  function bindDecimalInput(input) {
+    input?.addEventListener('input', () => {
+      let next = String(input.value || '').replace(/[^0-9.]/g, '');
+      const firstDot = next.indexOf('.');
+      if (firstDot !== -1) {
+        next = next.slice(0, firstDot + 1) + next.slice(firstDot + 1).replace(/\./g, '');
+      }
+      input.value = next;
+    });
   }
 
   async function openAddGift() {
@@ -161,10 +229,7 @@ if (root) {
       </form>
     `;
     const form = wrap.querySelector('form');
-    const amountInput = form.querySelector('[name="amount"]');
-    amountInput.addEventListener('input', () => {
-      amountInput.value = String(amountInput.value || '').replace(/[^0-9.]/g, '');
-    });
+    bindDecimalInput(form.querySelector('[name="amount"]'));
 
     let selectedClient = null;
 
@@ -254,6 +319,40 @@ if (root) {
     });
   }
 
+  async function openAddShape() {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <form data-shape-form>
+        <div class="field">
+          <label class="field__label">Shape *</label>
+          <input class="input" name="name" autocomplete="off" placeholder="Round, Pear, Oval…" />
+        </div>
+      </form>
+    `;
+    const form = wrap.querySelector('form');
+    let created = null;
+    await openDialog({
+      title: 'Add Shape',
+      body: wrap,
+      confirmLabel: 'Save',
+      loadingLabel: 'Saving…',
+      onConfirm: async () => {
+        const name = String(form.name.value || '').trim();
+        if (!name) {
+          toast('Enter a shape name', 'error');
+          throw new Error('validation');
+        }
+        const res = await api('/api/stocks/shapes', {
+          method: 'POST',
+          json: { name },
+        });
+        created = res.data || null;
+        toast('Shape saved', 'success');
+      },
+    });
+    return created;
+  }
+
   async function openAddStock() {
     const wrap = document.createElement('div');
     wrap.innerHTML = `
@@ -263,8 +362,21 @@ if (root) {
           <div data-company-select></div>
         </div>
         <div class="field">
+          <label class="field__label">Shape *</label>
+          <div class="field-with-action">
+            <div data-shape-select></div>
+            <button type="button" class="btn btn-icon btn-outline" data-add-shape aria-label="Add shape">
+              <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
           <label class="field__label">Amount *</label>
           <input class="input" name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" />
+        </div>
+        <div class="field">
+          <label class="field__label">Total carat *</label>
+          <input class="input" name="carat" inputmode="decimal" autocomplete="off" placeholder="0.00" />
         </div>
         <div class="field">
           <label class="field__label">Notes</label>
@@ -273,17 +385,34 @@ if (root) {
       </form>
     `;
     const form = wrap.querySelector('form');
-    const amountInput = form.querySelector('[name="amount"]');
-    amountInput.addEventListener('input', () => {
-      amountInput.value = String(amountInput.value || '').replace(/[^0-9.]/g, '');
-    });
+    bindDecimalInput(form.querySelector('[name="amount"]'));
+    bindDecimalInput(form.querySelector('[name="carat"]'));
 
     const companySelect = createSearchSelect(wrap.querySelector('[data-company-select]'), {
       placeholder: 'Select company…',
       fetchUrl: (q) => `/api/companies/options?q=${encodeURIComponent(q)}`,
       mapRow: (row) => ({ id: row.id, label: row.name }),
     });
+    const shapeSelect = createSearchSelect(wrap.querySelector('[data-shape-select]'), {
+      placeholder: 'Select shape…',
+      fetchUrl: (q) => `/api/stocks/shapes?q=${encodeURIComponent(q)}`,
+      mapRow: (row) => ({ id: row.id, label: row.name }),
+    });
     companySelect.load('').catch(() => {});
+    shapeSelect.load('').catch(() => {});
+
+    form.querySelector('[data-add-shape]')?.addEventListener('click', async () => {
+      try {
+        const created = await openAddShape();
+        if (created?.id) {
+          await shapeSelect.load('');
+          await shapeSelect.setValue(created.id);
+          await loadShapes();
+        }
+      } catch (err) {
+        if (err?.message && err.message !== 'validation') toast(err.message, 'error');
+      }
+    });
 
     await openDialog({
       title: 'Add Stock',
@@ -292,15 +421,25 @@ if (root) {
       loadingLabel: 'Saving…',
       onConfirm: async () => {
         const companyId = companySelect.getValue();
+        const shapeId = shapeSelect.getValue();
         const amount = String(form.amount.value || '').trim().replace(/[^0-9.]/g, '');
+        const carat = String(form.carat.value || '').trim().replace(/[^0-9.]/g, '');
         const notes = String(form.notes.value || '').trim();
 
         if (!companyId) {
           toast('Select a company', 'error');
           throw new Error('validation');
         }
+        if (!shapeId) {
+          toast('Select a shape', 'error');
+          throw new Error('validation');
+        }
         if (!amount || Number(amount) <= 0) {
           toast('Enter a valid amount', 'error');
+          throw new Error('validation');
+        }
+        if (!carat || Number(carat) <= 0) {
+          toast('Enter total carat', 'error');
           throw new Error('validation');
         }
 
@@ -308,11 +447,14 @@ if (root) {
           method: 'POST',
           json: {
             company_id: Number(companyId),
+            shape_id: Number(shapeId),
             amount,
+            carat,
             notes: notes || null,
           },
         });
         toast('Stock saved — company settlement me diamond entry add ho gayi', 'success');
+        await loadShapes();
         load();
       },
     });
@@ -327,7 +469,11 @@ if (root) {
         state.page = 1;
         state.q = '';
         if (searchInput) searchInput.value = '';
-        load();
+        if (next !== 'stock') state.shape_id = '';
+        const after = next === 'stock'
+          ? loadShapes().catch((err) => toast(err.message, 'error'))
+          : Promise.resolve();
+        after.finally(() => load());
       }
       return;
     }
@@ -338,6 +484,12 @@ if (root) {
     open().catch((err) => {
       if (err?.message && err.message !== 'validation') toast(err.message, 'error');
     });
+  });
+
+  shapeFilter?.addEventListener('change', () => {
+    state.shape_id = shapeFilter.value;
+    state.page = 1;
+    load();
   });
 
   let searchDebounce;
@@ -352,5 +504,6 @@ if (root) {
   if (state.q && searchInput) searchInput.value = state.q;
 
   paintChrome();
-  load();
+  const boot = state.tab === 'stock' ? loadShapes().catch((err) => toast(err.message, 'error')) : Promise.resolve();
+  boot.finally(() => load());
 }

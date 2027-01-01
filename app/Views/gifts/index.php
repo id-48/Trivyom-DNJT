@@ -17,11 +17,26 @@ declare(strict_types=1);
 <section data-page="gifts">
     <div class="filter-bar">
         <input class="input" type="search" data-search placeholder="Search client, company, auction…" autocomplete="off">
+        <select class="select" data-shape-filter aria-label="Filter by shape" hidden>
+            <option value="">All shapes</option>
+        </select>
     </div>
     <div class="filter-bar filter-bar--chips">
         <div class="chip-filter" role="tablist" aria-label="Gift or Stock">
             <button type="button" class="chip-filter__btn is-active" role="tab" aria-selected="true" data-tab="gift">Gift</button>
             <button type="button" class="chip-filter__btn" role="tab" aria-selected="false" data-tab="stock">Stock</button>
+        </div>
+    </div>
+    <div class="expense-summaries" data-stock-summaries hidden>
+        <div class="card expense-balance" data-total-carat-card>
+            <p class="stat-card__label">Total Carat</p>
+            <p class="stat-card__value" data-total-carat-value>—</p>
+            <p class="page-header__meta">All stock</p>
+        </div>
+        <div class="card expense-balance" data-shape-carat-card hidden>
+            <p class="stat-card__label">Shape Carat</p>
+            <p class="stat-card__value" data-shape-carat-value>—</p>
+            <p class="page-header__meta" data-shape-carat-name></p>
         </div>
     </div>
     <div class="card card--flush">

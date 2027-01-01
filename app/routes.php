@@ -71,6 +71,8 @@ $router->post('/api/gifts', [GiftController::class, 'store']);
 $router->get('/api/gifts/clients', [GiftController::class, 'clients']);
 $router->get('/api/stocks', [StockController::class, 'list']);
 $router->post('/api/stocks', [StockController::class, 'store']);
+$router->get('/api/stocks/shapes', [StockController::class, 'shapes']);
+$router->post('/api/stocks/shapes', [StockController::class, 'storeShape']);
 
 $router->get('/delivery', [DeliveryController::class, 'index']);
 $router->get('/api/delivery', [DeliveryController::class, 'list']);

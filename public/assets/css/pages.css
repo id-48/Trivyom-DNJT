@@ -315,6 +315,21 @@
   white-space: normal;
 }
 
+.field-with-action {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.field-with-action > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-with-action .btn-icon {
+  flex: 0 0 auto;
+}
+
 .expense-summaries {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
