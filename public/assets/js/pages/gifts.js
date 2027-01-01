@@ -62,11 +62,12 @@ if (root) {
     const shapeCard = document.querySelector('[data-shape-carat-card]');
     const shapeValue = document.querySelector('[data-shape-carat-value]');
     const shapeName = document.querySelector('[data-shape-carat-name]');
-    if (stockSummaries) stockSummaries.hidden = state.tab !== 'stock';
-    if (totalValue) totalValue.textContent = formatCarat(meta.total_carat ?? 0);
-    if (totalCard) totalCard.hidden = state.tab !== 'stock';
+    const filtered = state.tab === 'stock' && Boolean(state.shape_id);
+    if (stockSummaries) stockSummaries.hidden = !filtered;
+    if (totalCard) totalCard.hidden = !filtered;
+    if (totalValue && filtered) totalValue.textContent = formatCarat(meta.total_carat ?? 0);
     if (!shapeCard || !shapeValue) return;
-    if (state.tab !== 'stock' || !state.shape_id || meta.shape_carat === undefined || meta.shape_carat === null) {
+    if (!filtered || meta.shape_carat === undefined || meta.shape_carat === null) {
       shapeCard.hidden = true;
       return;
     }
@@ -88,7 +89,7 @@ if (root) {
         : 'Search client, company, auction…';
     }
     if (shapeFilter) shapeFilter.hidden = state.tab !== 'stock';
-    if (stockSummaries) stockSummaries.hidden = state.tab !== 'stock';
+    if (stockSummaries) stockSummaries.hidden = state.tab !== 'stock' || !state.shape_id;
     if (tableHead) {
       tableHead.innerHTML = state.tab === 'stock'
         ? `<tr>

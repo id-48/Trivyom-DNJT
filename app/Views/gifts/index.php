@@ -28,7 +28,7 @@ declare(strict_types=1);
         </div>
     </div>
     <div class="expense-summaries" data-stock-summaries hidden>
-        <div class="card expense-balance" data-total-carat-card>
+        <div class="card expense-balance" data-total-carat-card hidden>
             <p class="stat-card__label">Total Carat</p>
             <p class="stat-card__value" data-total-carat-value>—</p>
             <p class="page-header__meta">All stock</p>
